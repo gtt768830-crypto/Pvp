@@ -1,59 +1,38 @@
 --[[
-	Fly + Luna UI  |  LocalPlayer
+	Fly + Noclip + ESP + Aim Lock & Silent Aim + Luna UI
 	------------------------------------------------------------
-	• สวิตช์ "Fly" ใน GUI  = เปิด/ปิดการบิน  (บน PC กดปุ่ม F ได้ด้วย)
-	• สไลเดอร์ "Fly Speed"  = ปรับความเร็วการบิน
-	• ปุ่มลอย 4 แผง (ลากย้ายได้ทุกแผง แยกอิสระต่อกัน)
-	    - Fly : แตะ = เปิด/ปิดบิน | [-] [+] = ลด/เพิ่มความเร็วทีละ 20
-	    - ESP : แตะ = เปิด/ปิดเส้น ESP
-	    - Aim : แตะ = เปิด/ปิด Silent Aim | [-] [+] = ลด/เพิ่ม FOV ทีละ 20
-	    - Fast: แตะ = เปิด/ปิด Fast Attack (ตีมอน/ผู้เล่นในระยะอัตโนมัติ)
-	    - ทุกปุ่มซิงก์กับสวิตช์/สไลเดอร์ใน Luna
-	• แท็บ ESP = เปิดเส้นลากจากกลางจอไปหาผู้เล่นทุกคน
-	• แท็บ Aim = Silent Aim (เป้าหมาย = ผู้เล่น/มอนที่ใกล้กลางจอที่สุดในวง FOV)
-	    - ปลอมค่าเมาส์ (Hit/Target/X/Y/UnitRay/GetMouseLocation) + แก้ตำแหน่งใน remote สกิลของอาวุธ (ดาบ ฯลฯ)
-	    - ใต้วงกลมแสดงสกิลล่าสุดที่เกมยิง: aimed / not redirected / no position arg
-	    - สไลเดอร์ "FOV Radius" ปรับขนาดวงกลมที่กลางจอ
-	• แท็บ Fast Attack = ตีถี่อัตโนมัติใส่มอน (workspace.Enemies) และ/หรือ ผู้เล่น (workspace.Characters)
-	    - รองรับ Blox Fruits Net remotes (RE/RegisterAttack, RE/RegisterHit) ทันที + จำ remote สำรองอัตโนมัติ
-	• ควบคุม:
-	    WASD / จอยสติ๊กมือถือ = บินไปตามทิศที่กล้องมอง
-	    Space หรือ E = ขึ้น   |   Shift หรือ Q = ลง
-	    (มือถือ: เงยกล้องขึ้น/ก้มลง เพื่อบินขึ้น/ลง)
+	• แท็บ Fly : Fly (กด F บน PC) / Fly Speed / Noclip / Auto Noclip on Fly
+	• แท็บ ESP : เส้น + ชื่อ/ทีม/ระยะ เปลี่ยนสีตามทีมของผู้เล่น
+	• แท็บ Aim : Aim Lock (ล็อกกล้องที่หัว) + Silent Aim + เลือกส่วนที่เล็ง + เลือกทีม + FOV
+	• ปุ่มลอย 3 แผง (ลากย้ายได้อิสระ ซิงก์กับ Luna UI): Fly / ESP / Aim
 ]]
 
---// ตั้งค่า (แก้ตรงนี้ได้)
 local CONFIG = {
-	DefaultSpeed = 60,               -- ความเร็วเริ่มต้น (studs/วินาที)
-	MinSpeed     = 20,               -- ค่าต่ำสุด
-	MaxSpeed     = 300,              -- ค่าสูงสุด
-	SpeedStep    = 20,               -- ปุ่มลอย +/- ทีละเท่าไหร่
-	Smoothness   = 12,               -- สูง = เร่ง/หยุดไว | ต่ำ = ลอยนุ่ม
-	ToggleKey    = Enum.KeyCode.F,   -- ปุ่มลัดเปิด/ปิดบิน (PC)
+	-- Fly
+	DefaultSpeed = 60,
+	MinSpeed     = 20,
+	MaxSpeed     = 300,
+	SpeedStep    = 20,
+	Smoothness   = 12,
+	ToggleKey    = Enum.KeyCode.F,
 	UpKeys       = { Enum.KeyCode.Space, Enum.KeyCode.E },
 	DownKeys     = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q },
 
 	-- ESP
-	ESPUseTeamColor = true,                      -- ใช้สีทีมของผู้เล่น (ถ้ามีทีม)
-	ESPColor        = Color3.fromRGB(255, 70, 70), -- สีเส้นปกติ
-	ESPThickness    = 2,                         -- ความหนาเส้น (px)
+	ESPUseTeamColor = true,
+	ESPColor        = Color3.fromRGB(255, 70, 70),
+	ESPThickness    = 2,
 
-	-- Silent Aim
-	AimDefaultFov  = 150,                        -- รัศมี FOV เริ่มต้น (px)
+	-- Aim & Silent Aim
+	AimDefaultFov  = 150,
 	AimMinFov      = 30,
 	AimMaxFov      = 400,
-	AimFovStep     = 20,                         -- ปุ่มลอย +/- FOV ทีละเท่าไหร่
-	AimEnemyFolder = "Enemies",                  -- โฟลเดอร์มอนสเตอร์ใน workspace (Blox Fruits)
-	AimRemoteNames = { RemoteEvent = true },     -- ชื่อ remote ที่ส่งตำแหน่งสกิลไปเซิร์ฟเวอร์ (ดูจาก Debug Log)
-	AimPart        = "HumanoidRootPart",         -- ส่วนที่เล็ง (เช่น "Head")
-	AimPrediction  = 0.1,                        -- ชดเชยการเคลื่อนที่ (วินาที) 0 = ปิด
+	AimFovStep     = 20,
+	AimEnemyFolder = "Enemies",
+	AimRemoteNames = { RemoteEvent = true },
+	AimPart        = "Head",
+	AimPrediction  = 0.08,
 	AimFovColor    = Color3.fromRGB(255, 255, 255),
-
-	-- Fast Attack
-	FastAttackRange      = 60,                   -- ระยะที่ตีได้ (studs)
-	FastAttackInterval   = 0.08,                 -- ห่างกี่วินาทีต่อการตี 1 รอบ (ต่ำ = เร็ว)
-	FastAttackMaxTargets = 4,                    -- ตีกี่ตัวต่อรอบ (ใกล้สุดก่อน)
-	FastAttackRemotes    = { ["RE/RegisterAttack"] = "attack", ["RE/RegisterHit"] = "hit" },
 }
 
 local COLORS = {
@@ -63,11 +42,13 @@ local COLORS = {
 	Off    = Color3.fromRGB(150, 55, 55),
 }
 
-local HUB_VERSION = "2026-12-24 r12 (FastAttack)"
+local HUB_VERSION = "2026-12-22 r12"
 
 local LUNA_URLS = {
-	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/main/source.lua",
+	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua",
 	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/master/source.lua",
+	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/main/source.lua",
+	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/main/source.lua",
 }
 
 --// Services
@@ -78,55 +59,65 @@ end
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeamsService = game:GetService("Teams")
 
 local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
 local UP = Vector3.new(0, 1, 0)
 
---// ถ้าเคยรันสคริปต์นี้ไปแล้ว ให้ล้างของเก่าก่อน (กัน GUI/ลูปซ้อนกัน)
+--// ล้างสคริปต์ตัวเก่าก่อนรันใหม่
 local env = (getgenv and getgenv()) or _G
 if env.__FlyLunaCleanup then
 	pcall(env.__FlyLunaCleanup)
 end
 
 --// State
-local Luna, FlyToggle, SpeedSlider, ESPToggle, AimToggle, FovSlider, FastToggle
+local Luna, FlyToggle, SpeedSlider, NoclipToggle, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown
 local speed = CONFIG.DefaultSpeed
-local wantFly = false   -- ผู้ใช้เปิดสวิตช์ไว้ไหม
-local flying = false    -- กำลังบินอยู่จริงไหม
-local syncing = false   -- กัน callback วนซ้ำตอนอัปเดตสวิตช์จากปุ่มลัด
+local wantFly = false
+local flying = false
+local syncing = false
 local velocity = Vector3.zero
 
 local attachment, linearVelocity, alignOrientation, stepConnection
+local noclipEnabled = false
+local autoNoclipWithFly = false
+local noclipConnection
+local noclipSaved = {}
 local connections = {}
 
--- ปุ่มลอย
-local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel, fastButton, fastStatus
+-- Floating UI
+local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel
 local floatPanels = {}
 
 -- ESP
 local espGui
-local espLines = {}
+local espEnabled = false
+local espShowLines = true
+local espShowNames = true
+local espObjects = {}
 local ESP_BIND_NAME = "FlyHub_ESP"
 
--- Silent Aim
+-- Aim & Silent Aim
 local aimGui, fovCircle, aimStatus
-local aimEnabled = false
+local aimLockEnabled = false
+local silentAimEnabled = false
+local floatAimMode = "Both" -- "Both" | "Aim Lock" | "Silent Aim"
+local aimSmooth = 3         -- 0 = ล็อกทันที | 1-15 = นุ่มนวล
 local aimShowFov = true
 local aimTeamCheck = false
+local aimWallCheck = false
 local aimTargetPlayers = true
 local aimTargetNpcs = true
+local aimTargetTeam = "All"
 local aimFov = CONFIG.AimDefaultFov
+local AIM_BIND_NAME = "FlyHub_Aim"
 
--- Fast Attack
-local fastEnabled = false
-local fastTargetNpcs = true
-local fastTargetPlayers = true
-local fastTeamCheck = true
-local fastAutoSwing = true
-
-
---// ControlModule ของ Roblox (อ่านค่า WASD / จอยสติ๊กมือถือ / จอยเกมแพด)
+--// ControlModule
 local ControlModule
 do
 	local ok, result = pcall(function()
@@ -140,17 +131,24 @@ do
 end
 
 local function notify(title, content)
-	if not Luna then
-		return
+	if Luna then
+		pcall(function()
+			Luna:Notification({
+				Title = title,
+				Icon = "notifications",
+				ImageSource = "Material",
+				Content = content,
+			})
+		end)
+	else
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = title,
+				Text = content,
+				Duration = 4,
+			})
+		end)
 	end
-	pcall(function()
-		Luna:Notification({
-			Title = title,
-			Icon = "flight",
-			ImageSource = "Material",
-			Content = content,
-		})
-	end)
 end
 
 local function isAnyKeyDown(keys)
@@ -162,8 +160,6 @@ local function isAnyKeyDown(keys)
 	return false
 end
 
---// ห่อลูปรายเฟรมด้วย pcall: ถ้า error จะพิมพ์ข้อความจริงแค่ 3 ครั้ง (ไม่ท่วมคอนโซล)
---// และปิดลูปนั้นเมื่อ error ซ้ำครบ 20 ครั้ง
 local function safeLoop(name, fn)
 	local errors = 0
 	return function(...)
@@ -183,7 +179,6 @@ local function safeLoop(name, fn)
 	end
 end
 
---// สร้าง ScreenGui (พยายามใส่ใน gethui/CoreGui ก่อน ถ้าไม่ได้ใช้ PlayerGui)
 local function createGui(name, displayOrder)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
@@ -201,11 +196,11 @@ local function createGui(name, displayOrder)
 	return gui
 end
 
---// ตั้งค่าตัวควบคุมใน Luna จากโค้ด (ลองแบบ table ก่อน ถ้าไม่ได้ลองแบบค่าเดี่ยว)
 local function syncLuna(control, settings, fallback)
 	if not control then
 		return
 	end
+	syncing = true
 	local ok = pcall(function()
 		control:Set(settings)
 	end)
@@ -214,9 +209,28 @@ local function syncLuna(control, settings, fallback)
 			control:Set(fallback)
 		end)
 	end
+	syncing = false
 end
 
---// อัปเดตหน้าตาปุ่มลอยทั้ง 3 แผง (สถานะ ON/OFF + ตัวเลข)
+local function extractOption(option, defaultVal)
+	if type(option) == "table" then
+		return tostring(option[1] or defaultVal)
+	elseif option ~= nil then
+		return tostring(option)
+	end
+	return defaultVal
+end
+
+local function getTeamList()
+	local list = { "All" }
+	pcall(function()
+		for _, team in ipairs(TeamsService:GetTeams()) do
+			table.insert(list, team.Name)
+		end
+	end)
+	return list
+end
+
 local function setButtonState(button, label, on)
 	if button then
 		button.Text = label .. (on and ": ON" or ": OFF")
@@ -224,11 +238,14 @@ local function setButtonState(button, label, on)
 	end
 end
 
+local function isAnyAimOn()
+	return aimLockEnabled or silentAimEnabled
+end
+
 local function refreshFloating()
 	setButtonState(flyButton, "Fly", wantFly)
-	setButtonState(espButton, "ESP", espGui ~= nil)
-	setButtonState(aimButton, "Aim", aimEnabled)
-	setButtonState(fastButton, "Fast", fastEnabled)
+	setButtonState(espButton, "ESP", espEnabled)
+	setButtonState(aimButton, "Aim", isAnyAimOn())
 	if speedLabel then
 		speedLabel.Text = "SPD " .. tostring(math.floor(speed + 0.5))
 	end
@@ -237,7 +254,11 @@ local function refreshFloating()
 	end
 end
 
---// ทิศทางที่ผู้เล่นกดเดิน (อิงกล้อง รวมการเงย/ก้ม)
+--// ---------------------------------------------------------------
+--// Fly & Noclip
+--// ---------------------------------------------------------------
+local setFly, setNoclip
+
 local function getMoveDirection(humanoid, camCF)
 	if ControlModule then
 		local ok, moveVector = pcall(ControlModule.GetMoveVector, ControlModule)
@@ -245,10 +266,9 @@ local function getMoveDirection(humanoid, camCF)
 			return camCF.RightVector * moveVector.X - camCF.LookVector * moveVector.Z
 		end
 	end
-	return humanoid.MoveDirection -- แผนสำรอง (แนวราบอย่างเดียว)
+	return humanoid.MoveDirection
 end
 
---// ลบของที่ใช้บิน (ไม่แตะสถานะ Humanoid)
 local function releaseFly()
 	flying = false
 	if stepConnection then
@@ -269,16 +289,13 @@ local function releaseFly()
 	end
 end
 
---// ลูปบินทุกเฟรม
 local function onStep(dt)
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local camera = workspace.CurrentCamera
 
-	if not (humanoid and root and camera and humanoid.Health > 0 and linearVelocity
-		and linearVelocity.Parent == root) then
-		-- ตัวละครตาย/เปลี่ยน → หยุดชั่วคราว (CharacterAdded จะเริ่มบินใหม่ให้เอง)
+	if not (humanoid and root and camera and humanoid.Health > 0 and linearVelocity and linearVelocity.Parent == root) then
 		releaseFly()
 		return
 	end
@@ -299,12 +316,10 @@ local function onStep(dt)
 		direction = direction.Unit
 	end
 
-	-- เร่ง/หยุดแบบนุ่ม ๆ
 	local alpha = 1 - math.exp(-CONFIG.Smoothness * dt)
 	velocity = velocity:Lerp(direction * speed, alpha)
 	linearVelocity.VectorVelocity = velocity
 
-	-- หันตัวละครตามทิศกล้อง (แนวราบ)
 	local look = camCF.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 0.05 then
@@ -368,9 +383,6 @@ local function stopFly()
 	end
 end
 
---// เปิด/ปิดบิน (fromUI = true เมื่อสั่งจากสวิตช์ใน GUI)
-local setFly
-
 local function onToggleChanged(value)
 	if syncing then
 		return
@@ -378,25 +390,89 @@ local function onToggleChanged(value)
 	setFly(value, true)
 end
 
-local function syncToggle(state)
-	if not FlyToggle then
+local function onSpeedSlider(value)
+	if syncing then
 		return
 	end
-	syncing = true
-	local ok = pcall(function()
-		FlyToggle:Set({
-			Name = "Fly",
-			Description = "Turn flight on / off",
-			CurrentValue = state,
-			Callback = onToggleChanged,
-		})
-	end)
-	if not ok then
-		pcall(function()
-			FlyToggle:Set(state)
-		end)
+	local v = tonumber(value)
+	if v then
+		speed = math.clamp(v, CONFIG.MinSpeed, CONFIG.MaxSpeed)
+		refreshFloating()
 	end
-	syncing = false
+end
+
+local function changeSpeed(delta)
+	speed = math.clamp(speed + delta, CONFIG.MinSpeed, CONFIG.MaxSpeed)
+	refreshFloating()
+	syncLuna(SpeedSlider, {
+		Name = "Fly Speed",
+		Range = { CONFIG.MinSpeed, CONFIG.MaxSpeed },
+		Increment = 5,
+		CurrentValue = speed,
+		Callback = onSpeedSlider,
+	}, speed)
+end
+
+--// Noclip
+local function onNoclipStep()
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") and part.CanCollide then
+			if noclipSaved[part] == nil then
+				noclipSaved[part] = true
+			end
+			part.CanCollide = false
+		end
+	end
+end
+
+local function stopNoclip()
+	noclipEnabled = false
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+	for part, wasCollidable in pairs(noclipSaved) do
+		if part and part.Parent then
+			part.CanCollide = wasCollidable
+		end
+	end
+	table.clear(noclipSaved)
+end
+
+local function startNoclip()
+	if noclipConnection then
+		return
+	end
+	noclipEnabled = true
+	noclipConnection = RunService.Stepped:Connect(safeLoop("noclip", onNoclipStep))
+end
+
+local function onNoclipToggle(value)
+	if syncing then
+		return
+	end
+	setNoclip(value == true, true)
+end
+
+setNoclip = function(state, fromUI)
+	state = (state == true)
+	if state then
+		startNoclip()
+	else
+		stopNoclip()
+	end
+	if not fromUI then
+		syncLuna(NoclipToggle, {
+			Name = "Noclip",
+			Description = "Pass through walls and obstacles",
+			CurrentValue = state,
+			Callback = onNoclipToggle,
+		}, state)
+	end
 end
 
 setFly = function(state, fromUI)
@@ -409,72 +485,76 @@ setFly = function(state, fromUI)
 	else
 		stopFly()
 	end
+	if autoNoclipWithFly then
+		setNoclip(state, false)
+	end
 	refreshFloating()
 	if not fromUI then
-		syncToggle(state)
+		syncLuna(FlyToggle, {
+			Name = "Fly",
+			Description = "Turn flight on / off",
+			CurrentValue = state,
+			Callback = onToggleChanged,
+		}, state)
 	end
-end
-
---// ความเร็ว (fromUI = true เมื่อสั่งจากสไลเดอร์ใน Luna)
-local function onSpeedSlider(value)
-	local v = tonumber(value)
-	if v then
-		speed = math.clamp(v, CONFIG.MinSpeed, CONFIG.MaxSpeed)
-		refreshFloating()
-	end
-end
-
-local function syncSlider(value)
-	if not SpeedSlider then
-		return
-	end
-	local ok = pcall(function()
-		SpeedSlider:Set({
-			Name = "Fly Speed",
-			Range = { CONFIG.MinSpeed, CONFIG.MaxSpeed },
-			Increment = 5,
-			CurrentValue = value,
-			Callback = onSpeedSlider,
-		})
-	end)
-	if not ok then
-		pcall(function()
-			SpeedSlider:Set(value)
-		end)
-	end
-end
-
-local function changeSpeed(delta)
-	speed = math.clamp(speed + delta, CONFIG.MinSpeed, CONFIG.MaxSpeed)
-	refreshFloating()
-	syncSlider(speed)
 end
 
 --// ---------------------------------------------------------------
---// ESP: เส้นจากกลางจอไปหาผู้เล่นทุกคน
+--// ESP: เส้น + ชื่อ/ทีม/ระยะ (เปลี่ยนสีตามทีม)
 --// ---------------------------------------------------------------
-local function removeEspLine(player)
-	local line = espLines[player]
-	if line then
-		line:Destroy()
-		espLines[player] = nil
+local function removeEspPlayer(player)
+	local obj = espObjects[player]
+	if obj then
+		if obj.line then obj.line:Destroy() end
+		if obj.label then obj.label:Destroy() end
+		espObjects[player] = nil
 	end
 end
 
-local function getEspLine(player)
-	local line = espLines[player]
-	if line and line.Parent then
-		return line
+local function getEspPlayer(player)
+	local obj = espObjects[player]
+	if obj and obj.line and obj.line.Parent and obj.label and obj.label.Parent then
+		return obj
 	end
-	line = Instance.new("Frame")
-	line.Name = "ESP_" .. player.Name
+	if obj then
+		removeEspPlayer(player)
+	end
+
+	local line = Instance.new("Frame")
+	line.Name = "ESPLine_" .. player.Name
 	line.AnchorPoint = Vector2.new(0.5, 0.5)
 	line.BorderSizePixel = 0
 	line.BackgroundColor3 = CONFIG.ESPColor
 	line.Visible = false
 	line.Parent = espGui
-	espLines[player] = line
-	return line
+
+	local label = Instance.new("TextLabel")
+	label.Name = "ESPLabel_" .. player.Name
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Size = UDim2.fromOffset(220, 20)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 13
+	label.TextColor3 = CONFIG.ESPColor
+	label.TextStrokeTransparency = 0.2
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.Visible = false
+	label.Parent = espGui
+
+	obj = { line = line, label = label }
+	espObjects[player] = obj
+	return obj
+end
+
+local function getPlayerEspColor(player)
+	if CONFIG.ESPUseTeamColor then
+		if player.Team then
+			return player.Team.TeamColor.Color
+		elseif not player.Neutral then
+			return player.TeamColor.Color
+		end
+	end
+	return CONFIG.ESPColor
 end
 
 local function onEspStep()
@@ -483,50 +563,66 @@ local function onEspStep()
 		return
 	end
 	local center = camera.ViewportSize / 2
+	local camPos = camera.CFrame.Position
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player ~= LocalPlayer then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local head = character and (character:FindFirstChild("Head") or root)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			local drawn = false
+			local drawnLine = false
+			local drawnLabel = false
 
 			if root and not (humanoid and humanoid.Health <= 0) then
-				local point = camera:WorldToViewportPoint(root.Position)
-				if point.Z > 0 then -- อยู่ด้านหน้ากล้อง
-					local delta = Vector2.new(point.X, point.Y) - center
-					local dist = delta.Magnitude
-					if dist > 1 then
-						if dist > 4000 then
-							delta = delta.Unit * 4000
-							dist = 4000
+				local color = getPlayerEspColor(player)
+				local obj = getEspPlayer(player)
+
+				if espShowLines then
+					local point = camera:WorldToViewportPoint(root.Position)
+					if point.Z > 0 then
+						local delta = Vector2.new(point.X, point.Y) - center
+						local dist = delta.Magnitude
+						if dist > 1 then
+							if dist > 4000 then
+								delta = delta.Unit * 4000
+								dist = 4000
+							end
+							obj.line.Size = UDim2.fromOffset(dist, CONFIG.ESPThickness)
+							obj.line.Position = UDim2.fromOffset(center.X + delta.X / 2, center.Y + delta.Y / 2)
+							obj.line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+							obj.line.BackgroundColor3 = color
+							obj.line.Visible = true
+							drawnLine = true
 						end
-						local line = getEspLine(player)
-						line.Size = UDim2.fromOffset(dist, CONFIG.ESPThickness)
-						line.Position = UDim2.fromOffset(center.X + delta.X / 2, center.Y + delta.Y / 2)
-						line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-						if CONFIG.ESPUseTeamColor and player.Team then
-							line.BackgroundColor3 = player.TeamColor.Color
-						else
-							line.BackgroundColor3 = CONFIG.ESPColor
-						end
-						line.Visible = true
-						drawn = true
+					end
+				end
+
+				if espShowNames and head then
+					local headPoint = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 2.2, 0))
+					if headPoint.Z > 0 then
+						local studs = math.floor((root.Position - camPos).Magnitude + 0.5)
+						local teamTag = player.Team and ("[" .. player.Team.Name .. "] ") or ""
+						obj.label.Text = string.format("%s%s [%dm]", teamTag, player.Name, studs)
+						obj.label.Position = UDim2.fromOffset(headPoint.X, headPoint.Y)
+						obj.label.TextColor3 = color
+						obj.label.Visible = true
+						drawnLabel = true
 					end
 				end
 			end
 
-			if not drawn then
-				local line = espLines[player]
-				if line then
-					line.Visible = false
-				end
+			local obj = espObjects[player]
+			if obj then
+				if not drawnLine then obj.line.Visible = false end
+				if not drawnLabel then obj.label.Visible = false end
 			end
 		end
 	end
 end
 
 local function stopESP()
+	espEnabled = false
 	pcall(function()
 		RunService:UnbindFromRenderStep(ESP_BIND_NAME)
 	end)
@@ -534,21 +630,24 @@ local function stopESP()
 		espGui:Destroy()
 		espGui = nil
 	end
-	table.clear(espLines)
+	table.clear(espObjects)
 end
 
 local function startESP()
 	if espGui then
 		return
 	end
+	espEnabled = true
 	espGui = createGui("FlyHub_ESP", 50)
-	-- รันหลังกล้องอัปเดต เพื่อไม่ให้เส้นหน่วง
 	RunService:BindToRenderStep(ESP_BIND_NAME, Enum.RenderPriority.Camera.Value + 1, safeLoop("esp", onEspStep))
 end
 
 local setESP
 
 local function onEspToggle(value)
+	if syncing then
+		return
+	end
 	setESP(value == true, true)
 end
 
@@ -562,38 +661,47 @@ setESP = function(state, fromUI)
 	refreshFloating()
 	if not fromUI then
 		syncLuna(ESPToggle, {
-			Name = "ESP Lines",
-			Description = "Draw a line from screen center to every player",
+			Name = "ESP",
+			Description = "Show ESP lines and team names",
 			CurrentValue = state,
 			Callback = onEspToggle,
 		}, state)
 	end
 end
 
-connections[#connections + 1] = Players.PlayerRemoving:Connect(removeEspLine)
+connections[#connections + 1] = Players.PlayerRemoving:Connect(removeEspPlayer)
 
 --// ---------------------------------------------------------------
---// Silent Aim: ไม่หมุนกล้อง แต่ปลอมค่า Mouse.Hit / Mouse.Target ให้ชี้ไปที่เป้าหมาย
---// + แก้อาร์กิวเมนต์ตำแหน่งของ RemoteEvent สกิล (FireServer) ให้ชี้ไปที่เป้าหมาย
---// (ต้องใช้ executor ที่มี hookmetamethod  หรือ getrawmetatable + setreadonly)
+--// Aim Lock (Camera) + Silent Aim
 --// ---------------------------------------------------------------
 local AimState = env.__FlyHubAim
 if not AimState then
-	AimState = { active = false, pos = Vector3.zero, part = nil, debug = false }
+	AimState = {}
 	env.__FlyHubAim = AimState
 end
 
-AimState.captured = AimState.captured or {}
+AimState.active = false
+AimState.silentActive = false
+AimState.pos = Vector3.zero
+AimState.part = nil
+AimState.screen = nil
+AimState.camPos = nil
+AimState.debug = false
+AimState.log = false
+AimState.lastSkill = nil
+AimState.hookCameraRay = true
+AimState.hookRaycast = true
+AimState.toolRemotes = true
+AimState.allCombatRemotes = false
+AimState.face = false
 
---// hook ทำงานเมื่อ active หรือ debug เป็นจริง (debug ใช้เป็นตัว "ปลุก hook")
 local function refreshWake()
-	AimState.debug = (AimState.log == true) or (AimState.capture == true)
+	AimState.debug = (AimState.log == true)
 end
 
 local HOOK_VERSION = 2
 local debugLast = {}
 
---// พิมพ์ log (กันสแปม: แต่ละหัวข้อพิมพ์ไม่เกินทุก 0.4 วินาที)
 local function dbg(tag, text)
 	local now = os.clock()
 	if now - (debugLast[tag] or 0) >= 0.4 then
@@ -605,17 +713,35 @@ end
 local function hookMeta(metaName, fn)
 	local wrapped = newcclosure and newcclosure(fn) or fn
 	if hookmetamethod then
-		return hookmetamethod(game, metaName, wrapped)
+		local ok, old = pcall(hookmetamethod, game, metaName, wrapped)
+		if ok and type(old) == "function" then
+			return old
+		end
 	end
-	local mt = getrawmetatable(game)
-	local old = mt[metaName]
-	setreadonly(mt, false)
-	mt[metaName] = wrapped
-	setreadonly(mt, true)
-	return old
+	if getrawmetatable then
+		local mt = getrawmetatable(game)
+		if mt then
+			local old = mt[metaName]
+			if type(old) == "function" then
+				if setreadonly then
+					setreadonly(mt, false)
+					mt[metaName] = wrapped
+					setreadonly(mt, true)
+					return old
+				elseif make_writeable then
+					make_writeable(mt)
+					mt[metaName] = wrapped
+					if make_readonly then
+						make_readonly(mt)
+					end
+					return old
+				end
+			end
+		end
+	end
+	return nil
 end
 
---// ตัวทำงานจริงของ hook (ถูกแทนที่ใหม่ทุกครั้งที่รันสคริปต์ จึงอัปเดตได้โดยไม่ต้อง rejoin)
 local function setupAimImpl()
 	local state = AimState
 	local mouse = LocalPlayer:GetMouse()
@@ -623,20 +749,21 @@ local function setupAimImpl()
 		return false
 	end
 
-	local uis = game:GetService("UserInputService")
+	local function getCharRootPos()
+		local ch = LocalPlayer.Character
+		local r = ch and ch:FindFirstChild("HumanoidRootPart")
+		return r and r.Position or nil
+	end
 
-	--// remote ที่อยู่ในตัวละคร/อาวุธที่ถืออยู่ (สกิลของดาบ/ผลมักยิงผ่าน remote ในอาวุธ)
 	local function isToolRemote(remote)
 		local character = LocalPlayer.Character
-		if not character then
-			return false
-		end
+		local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
 		local p = remote.Parent
-		for _ = 1, 3 do
+		for _ = 1, 4 do
 			if p == nil then
 				return false
 			end
-			if p == character then
+			if (character and p == character) or (backpack and p == backpack) then
 				return true
 			end
 			p = p.Parent
@@ -644,30 +771,104 @@ local function setupAimImpl()
 		return false
 	end
 
+	local function isNearOrigin(pos, rootPos, camPos, radius)
+		if rootPos and (pos - rootPos).Magnitude <= radius then
+			return true
+		end
+		if camPos and (pos - camPos).Magnitude <= radius then
+			return true
+		end
+		return false
+	end
+
 	local function faceTarget()
 		local character = LocalPlayer.Character
-		local root = character.HumanoidRootPart
-		local pos = root.Position
-		root.CFrame = CFrame.lookAt(pos, Vector3.new(state.pos.X, pos.Y, state.pos.Z))
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local pos = root.Position
+			local look = Vector3.new(state.pos.X, pos.Y, state.pos.Z)
+			if (look - pos).Magnitude > 0.05 then
+				root.CFrame = CFrame.lookAt(pos, look)
+			end
+		end
+	end
+
+	-- คืนค่า arg ใหม่ถ้าแก้ไขได้ (หรือ nil ถ้าไม่ควรแก้)
+	local function redirectValue(val, allowNearOrigin, rootPos, originHint, depth)
+		local t = typeof(val)
+		local camPos = state.camPos or rootPos or state.pos
+		local dir = state.pos - camPos
+		local safeDir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, -1)
+
+		if t == "Vector3" then
+			local mag = val.Magnitude
+			if math.abs(mag - 1) < 0.05 then
+				local fromPos = originHint or camPos
+				local d = state.pos - fromPos
+				if d.Magnitude > 0.01 then
+					return d.Unit, true
+				end
+				return nil, false
+			end
+			if not allowNearOrigin and isNearOrigin(val, rootPos, state.camPos, 15) then
+				return nil, false
+			end
+			return state.pos, true
+		elseif t == "CFrame" then
+			if not allowNearOrigin and isNearOrigin(val.Position, rootPos, state.camPos, 15) then
+				local d = state.pos - val.Position
+				if d.Magnitude > 0.01 then
+					return CFrame.lookAt(val.Position, state.pos), true
+				end
+				return nil, false
+			end
+			return CFrame.lookAt(state.pos, state.pos + safeDir), true
+		elseif t == "Ray" then
+			local d = state.pos - val.Origin
+			if d.Magnitude > 0.01 then
+				return Ray.new(val.Origin, d.Unit * val.Direction.Magnitude), true
+			end
+		elseif t == "table" and depth < 2 then
+			local changed = false
+			local copy = {}
+			for k, v in pairs(val) do
+				local nv, ch = redirectValue(v, allowNearOrigin, rootPos, originHint, depth + 1)
+				if ch then
+					copy[k] = nv
+					changed = true
+				else
+					copy[k] = v
+				end
+			end
+			if changed then
+				return copy, true
+			end
+		end
+		return nil, false
 	end
 
 	env.__FlyHubAimIndex = function(old, self, key)
 		if self == mouse and not isCaller() then
-			if key == "Hit" or key == "Target" or key == "X" or key == "Y" or key == "UnitRay" then
+			if key == "Hit" or key == "Origin" or key == "Target" or key == "X" or key == "Y" or key == "UnitRay" then
 				if state.log then
-					dbg("mouse", "game read Mouse." .. key .. " (active=" .. tostring(state.active) .. ")")
+					dbg("mouse", "game read Mouse." .. key .. " (silentActive=" .. tostring(state.silentActive) .. ")")
 				end
-				if state.active then
+				if state.silentActive then
+					local camPos = state.camPos or state.pos
+					local dir = state.pos - camPos
+					local safeDir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, -1)
 					if key == "Hit" then
-						return CFrame.new(state.pos)
+						return CFrame.lookAt(state.pos, state.pos + safeDir)
+					elseif key == "Origin" and dir.Magnitude > 0.01 then
+						return CFrame.lookAt(camPos, state.pos)
 					elseif key == "Target" then
 						return state.part
 					elseif key == "X" and state.screen then
 						return state.screen.X
 					elseif key == "Y" and state.screen then
 						return state.screen.Y - (state.inset or 0)
-					elseif key == "UnitRay" and state.camPos then
-						return Ray.new(state.camPos, (state.pos - state.camPos).Unit)
+					elseif key == "UnitRay" and dir.Magnitude > 0.01 then
+						return Ray.new(camPos, safeDir)
 					end
 				end
 			end
@@ -678,136 +879,182 @@ local function setupAimImpl()
 	env.__FlyHubAimNamecall = function(old, self, ...)
 		local method = getnamecallmethod()
 
-		-- เกมอ่านตำแหน่งเมาส์ตรง ๆ จาก UserInputService
-		if method == "GetMouseLocation" then
-			if state.active and state.screen and self == uis and not isCaller() then
+		-- 1) GetMouseLocation
+		if method == "GetMouseLocation" and self == UserInputService and not isCaller() then
+			if state.silentActive and state.screen then
 				if state.log then
-					dbg("mouseloc", "game read GetMouseLocation (spoofed)")
+					dbg("mouseloc", "GetMouseLocation spoofed")
 				end
 				return state.screen
 			end
 			return old(self, ...)
 		end
 
+		-- 2) Camera:ViewportPointToRay / ScreenPointToRay
+		if (method == "ViewportPointToRay" or method == "ScreenPointToRay") and not isCaller() then
+			if state.silentActive and state.hookCameraRay and self == workspace.CurrentCamera and state.camPos then
+				local d = state.pos - state.camPos
+				if d.Magnitude > 0.05 then
+					if state.log then
+						dbg("camray", method .. " spoofed")
+					end
+					return Ray.new(state.camPos, d.Unit)
+				end
+			end
+			return old(self, ...)
+		end
+
+		-- 3) workspace:Raycast / FindPartOnRay*
+		if self == workspace and not isCaller() and state.silentActive and state.hookRaycast then
+			if method == "Raycast" then
+				local origin, dir, params = ...
+				if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude >= 50 then
+					local notPopper = not state.camPos or (origin + dir - state.camPos).Magnitude > 3
+					local targetDir = state.pos - origin
+					if notPopper and targetDir.Magnitude > 0.05 then
+						if state.log then
+							dbg("raycast", "workspace:Raycast redirected")
+						end
+						if setnamecallmethod then setnamecallmethod(method) end
+						return old(self, origin, targetDir.Unit * dir.Magnitude, params)
+					end
+				end
+			elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
+				local args = table.pack(...)
+				local ray = args[1]
+				if typeof(ray) == "Ray" and ray.Direction.Magnitude >= 50 then
+					local notPopper = not state.camPos or (ray.Origin + ray.Direction - state.camPos).Magnitude > 3
+					local targetDir = state.pos - ray.Origin
+					if notPopper and targetDir.Magnitude > 0.05 then
+						args[1] = Ray.new(ray.Origin, targetDir.Unit * ray.Direction.Magnitude)
+						if state.log then
+							dbg("findray", method .. " redirected")
+						end
+						if setnamecallmethod then setnamecallmethod(method) end
+						return old(self, table.unpack(args, 1, args.n))
+					end
+				end
+			end
+		end
+
+		-- 4) RemoteEvent / RemoteFunction (FireServer / InvokeServer)
 		if (method == "FireServer" or method == "InvokeServer") and not isCaller() then
 			local args = table.pack(...)
 			local name = tostring(self.Name)
 
-			if state.capture and not state.replaying and method == "FireServer" then
-				local kind = CONFIG.FastAttackRemotes[name]
-				if kind then
-					state.captured[kind] = { remote = self, args = args }
-				end
-			end
+			local named = CONFIG.AimRemoteNames[name] == true
+			local toolRemote = (not named) and state.toolRemotes and isToolRemote(self)
+			local combatRemote = (not named) and (not toolRemote) and state.allCombatRemotes
+			local skillLike = named or toolRemote or combatRemote
 
-			-- Silent Aim: หา "อาร์กิวเมนต์ตำแหน่ง" แรก
-			local firstPos = nil
+			local rootPos = getCharRootPos()
+			local posIndices = {}
+			local originHint = nil
 			for i = 1, args.n do
 				local t = typeof(args[i])
-				if t == "Vector3" or t == "CFrame" then
-					firstPos = i
-					break
+				if t == "Vector3" or t == "CFrame" or t == "Ray" or t == "table" then
+					posIndices[#posIndices + 1] = i
+					if not originHint and t == "Vector3" and isNearOrigin(args[i], rootPos, state.camPos, 15) then
+						originHint = args[i]
+					elseif not originHint and t == "CFrame" and isNearOrigin(args[i].Position, rootPos, state.camPos, 15) then
+						originHint = args[i].Position
+					end
 				end
 			end
 
-			-- remote สกิล = ชื่ออยู่ในรายการ AimRemoteNames หรืออยู่ในอาวุธ/ตัวละครที่ถือ (ปิดได้ที่ toolRemotes)
-			local named = CONFIG.AimRemoteNames[name] == true
-			local toolRemote = (not named) and state.toolRemotes ~= false and isToolRemote(self)
-			local skillLike = named or toolRemote
-			local redirect = state.active and skillLike and firstPos ~= nil
+			local allowNearOrigin = (#posIndices == 1) and (named or toolRemote)
+			local redirected = false
 
-			if state.active and skillLike then
-				state.lastSkill = { name = name, pos = firstPos ~= nil, redirected = redirect, t = os.clock() }
+			if state.silentActive and skillLike and #posIndices > 0 then
+				for _, idx in ipairs(posIndices) do
+					local newVal, ch = redirectValue(args[idx], allowNearOrigin, rootPos, originHint, 0)
+					if ch then
+						args[idx] = newVal
+						redirected = true
+					end
+				end
+			end
+
+			if state.silentActive and skillLike then
+				state.lastSkill = {
+					name = name,
+					pos = (#posIndices > 0),
+					redirected = redirected,
+					t = os.clock(),
+				}
 				if state.face then
 					pcall(faceTarget)
 				end
 			end
 
-			if firstPos and state.log then
+			if state.log and #posIndices > 0 then
 				local types = {}
 				for i = 1, args.n do
 					types[i] = typeof(args[i])
 				end
-				dbg("remote_" .. name, string.format("%s %s(%s) active=%s skillLike=%s redirected=%s",
-					method, name, table.concat(types, ", "), tostring(state.active), tostring(skillLike), tostring(redirect)))
-			end
-
-			if redirect then
-				if typeof(args[firstPos]) == "CFrame" then
-					args[firstPos] = CFrame.new(state.pos)
-				else
-					args[firstPos] = state.pos
-				end
-				if setnamecallmethod then
-					setnamecallmethod(method)
-				end
-				return old(self, table.unpack(args, 1, args.n))
+				dbg("remote_" .. name, string.format("%s %s(%s) silent=%s skill=%s redir=%s",
+					method, name, table.concat(types, ", "), tostring(state.silentActive), tostring(skillLike), tostring(redirected)))
 			end
 
 			if setnamecallmethod then
 				setnamecallmethod(method)
 			end
+			if redirected then
+				return old(self, table.unpack(args, 1, args.n))
+			end
 		end
+
 		return old(self, ...)
 	end
 end
 
 local function installAimHook()
-	if not (hookmetamethod or (getrawmetatable and setreadonly)) then
-		return false
-	end
-
 	setupAimImpl()
 
-	local ok = true
-	if env.__FlyHubIndexHooked ~= HOOK_VERSION then
-		ok = pcall(function()
-			local oldIndex
-			oldIndex = hookMeta("__index", function(self, key)
-				local st = env.__FlyHubAim
-				if st and (st.active or st.debug) then
-					local impl = env.__FlyHubAimIndex
-					if impl then
-						return impl(oldIndex, self, key)
-					end
+	local indexOk = (env.__FlyHubIndexHooked == HOOK_VERSION)
+	if not indexOk then
+		local oldIndex = hookMeta("__index", function(self, key)
+			local st = env.__FlyHubAim
+			if st and (st.silentActive or st.debug) then
+				local impl = env.__FlyHubAimIndex
+				if impl then
+					return impl(oldIndex, self, key)
 				end
-				return oldIndex(self, key)
-			end)
+			end
+			return oldIndex(self, key)
 		end)
-		if ok then
+		if oldIndex then
 			env.__FlyHubIndexHooked = HOOK_VERSION
+			indexOk = true
 		end
 	end
 
-	if getnamecallmethod and env.__FlyHubNamecallHooked ~= HOOK_VERSION then
-		local ncOk = pcall(function()
-			local oldNamecall
-			oldNamecall = hookMeta("__namecall", function(self, ...)
-				local st = env.__FlyHubAim
-				if st and (st.active or st.debug) then
-					local impl = env.__FlyHubAimNamecall
-					if impl then
-						return impl(oldNamecall, self, ...)
-					end
+	local ncOk = (env.__FlyHubNamecallHooked == HOOK_VERSION)
+	if getnamecallmethod and not ncOk then
+		local oldNamecall = hookMeta("__namecall", function(self, ...)
+			local st = env.__FlyHubAim
+			if st and (st.silentActive or st.debug) then
+				local impl = env.__FlyHubAimNamecall
+				if impl then
+					return impl(oldNamecall, self, ...)
 				end
-				return oldNamecall(self, ...)
-			end)
+			end
+			return oldNamecall(self, ...)
 		end)
-		if ncOk then
+		if oldNamecall then
 			env.__FlyHubNamecallHooked = HOOK_VERSION
+			ncOk = true
 		else
-			warn("[Fly] hook __namecall ไม่สำเร็จ — จะแก้ได้เฉพาะ Mouse.Hit")
+			warn("[Fly] hook __namecall ไม่สำเร็จ — Silent Aim จะแก้ได้เฉพาะ Mouse.Hit")
 		end
-	elseif not getnamecallmethod then
-		warn("[Fly] executor ไม่มี getnamecallmethod — จะแก้ได้เฉพาะ Mouse.Hit")
 	end
 
-	return ok
+	return indexOk or ncOk
 end
 
 local function refreshAim()
 	if fovCircle then
-		fovCircle.Visible = aimEnabled and aimShowFov
+		fovCircle.Visible = isAnyAimOn() and aimShowFov
 		fovCircle.Size = UDim2.fromOffset(aimFov * 2, aimFov * 2)
 	end
 	refreshFloating()
@@ -819,7 +1066,7 @@ local function createFovCircle()
 	fovCircle = Instance.new("Frame")
 	fovCircle.Name = "FOV"
 	fovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-	fovCircle.Position = UDim2.fromScale(0.5, 0.5) -- กลางจอ
+	fovCircle.Position = UDim2.fromScale(0.5, 0.5)
 	fovCircle.BackgroundTransparency = 1
 	fovCircle.BorderSizePixel = 0
 	fovCircle.Visible = false
@@ -837,12 +1084,12 @@ local function createFovCircle()
 	aimStatus.Name = "Status"
 	aimStatus.AnchorPoint = Vector2.new(0.5, 0)
 	aimStatus.Position = UDim2.new(0.5, 0, 1, 6)
-	aimStatus.Size = UDim2.fromOffset(380, 18)
+	aimStatus.Size = UDim2.fromOffset(420, 18)
 	aimStatus.BackgroundTransparency = 1
 	aimStatus.Font = Enum.Font.GothamBold
 	aimStatus.TextSize = 13
 	aimStatus.TextColor3 = Color3.new(1, 1, 1)
-	aimStatus.TextStrokeTransparency = 0.5
+	aimStatus.TextStrokeTransparency = 0.4
 	aimStatus.Text = "No target in FOV"
 	aimStatus.Parent = fovCircle
 
@@ -850,11 +1097,21 @@ local function createFovCircle()
 	refreshAim()
 end
 
---// หาเป้าหมาย: ผู้เล่น/มอนสเตอร์ที่ใกล้กลางจอที่สุดและอยู่ในวง FOV
-local function updateAim()
+local function isPartVisible(camera, part, targetChar)
+	local origin = camera.CFrame.Position
+	local dir = part.Position - origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { LocalPlayer.Character, targetChar }
+	local result = workspace:Raycast(origin, dir, params)
+	return result == nil
+end
+
+local function onAimStep(dt)
 	local camera = workspace.CurrentCamera
-	if not (aimEnabled and camera) then
+	if not (isAnyAimOn() and camera) then
 		AimState.active = false
+		AimState.silentActive = false
 		AimState.part = nil
 		return
 	end
@@ -865,7 +1122,10 @@ local function updateAim()
 
 	local function consider(character, label)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		local part = character:FindFirstChild(CONFIG.AimPart) or character:FindFirstChild("HumanoidRootPart")
+		local part = character:FindFirstChild(CONFIG.AimPart)
+			or character:FindFirstChild("HumanoidRootPart")
+			or character:FindFirstChild("Head")
+			or character.PrimaryPart
 		if not (humanoid and part and humanoid.Health > 0) then
 			return
 		end
@@ -875,6 +1135,9 @@ local function updateAim()
 		end
 		local dist = (Vector2.new(point.X, point.Y) - center).Magnitude
 		if dist <= bestDist then
+			if aimWallCheck and not isPartVisible(camera, part, character) then
+				return
+			end
 			bestDist = dist
 			bestPart = part
 			bestName = label
@@ -883,10 +1146,19 @@ local function updateAim()
 
 	if aimTargetPlayers then
 		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= LocalPlayer and not (aimTeamCheck and localTeam and player.Team == localTeam) then
-				local character = player.Character
-				if character then
-					consider(character, player.Name)
+			if player ~= LocalPlayer then
+				local sameTeam = aimTeamCheck and (
+					(localTeam ~= nil and player.Team == localTeam)
+					or (localTeam == nil and not LocalPlayer.Neutral and not player.Neutral and player.TeamColor == LocalPlayer.TeamColor)
+				)
+				local teamName = player.Team and player.Team.Name or nil
+				local teamMatch = (aimTargetTeam == "All") or (teamName == aimTargetTeam)
+				if not sameTeam and teamMatch then
+					local character = player.Character
+					if character then
+						local label = teamName and ("[" .. teamName .. "] " .. player.Name) or player.Name
+						consider(character, label)
+					end
 				end
 			end
 		end
@@ -902,33 +1174,57 @@ local function updateAim()
 	end
 
 	if bestPart then
+		local vel = bestPart.AssemblyLinearVelocity
+		if vel.Magnitude > 250 then
+			vel = Vector3.zero
+		end
 		AimState.part = bestPart
-		AimState.pos = bestPart.Position + bestPart.AssemblyLinearVelocity * CONFIG.AimPrediction
+		AimState.pos = bestPart.Position + vel * CONFIG.AimPrediction
 		AimState.active = true
+		AimState.silentActive = silentAimEnabled
+		AimState.camPos = camera.CFrame.Position
+
 		local sp = camera:WorldToViewportPoint(AimState.pos)
 		AimState.screen = Vector2.new(sp.X, sp.Y)
-		AimState.camPos = camera.CFrame.Position
+
 		if not AimState.inset then
 			local okI, inset = pcall(function()
 				return game:GetService("GuiService"):GetGuiInset().Y
 			end)
 			AimState.inset = okI and inset or 0
 		end
+
+		if aimLockEnabled and (AimState.pos - AimState.camPos).Magnitude > 0.05 then
+			local goal = CFrame.lookAt(AimState.camPos, AimState.pos)
+			if aimSmooth <= 0 then
+				camera.CFrame = goal
+			else
+				local speedFactor = math.max(2, 22 - aimSmooth)
+				local alpha = 1 - math.exp(-speedFactor * (dt or 0.016))
+				camera.CFrame = camera.CFrame:Lerp(goal, math.clamp(alpha, 0.05, 1))
+			end
+		end
 	else
 		AimState.active = false
+		AimState.silentActive = false
 		AimState.part = nil
 	end
 
 	if aimStatus then
-		local text = bestName and ("Target: " .. bestName) or "No target in FOV"
+		local modes = {}
+		if aimLockEnabled then modes[#modes + 1] = "Lock" end
+		if silentAimEnabled then modes[#modes + 1] = "Silent" end
+		local modePrefix = "[" .. table.concat(modes, "+") .. "] "
+		local text = modePrefix .. (bestName and ("Target: " .. bestName) or "No target in FOV")
+
 		local skill = AimState.lastSkill
-		if skill and os.clock() - skill.t < 4 then
+		if silentAimEnabled and skill and os.clock() - skill.t < 4 then
 			if skill.redirected then
-				text = text .. "  |  skill " .. skill.name .. ": aimed"
+				text = text .. "  |  " .. skill.name .. ": aimed"
 			elseif skill.pos then
-				text = text .. "  |  skill " .. skill.name .. ": not redirected"
+				text = text .. "  |  " .. skill.name .. ": skipped origin"
 			else
-				text = text .. "  |  skill " .. skill.name .. ": no position arg"
+				text = text .. "  |  " .. skill.name .. ": no pos arg"
 			end
 		end
 		if aimStatus.Text ~= text then
@@ -937,45 +1233,97 @@ local function updateAim()
 	end
 end
 
-local setAim, setFov
+local setAimLock, setSilentAim, setFov
 
-local function onAimToggle(value)
-	setAim(value == true, true)
+local function onAimLockToggle(value)
+	if syncing then
+		return
+	end
+	setAimLock(value == true, true)
+end
+
+local function onSilentAimToggle(value)
+	if syncing then
+		return
+	end
+	setSilentAim(value == true, true)
 end
 
 local function onFovSlider(value)
+	if syncing then
+		return
+	end
 	setFov(value, true)
 end
 
-local function aimToggleSettings(state)
-	return {
-		Name = "Silent Aim",
-		Description = "Aim at the nearest player inside the FOV circle",
-		CurrentValue = state,
-		Callback = onAimToggle,
-	}
+setAimLock = function(state, fromUI)
+	aimLockEnabled = (state == true)
+	if not isAnyAimOn() then
+		AimState.active = false
+		AimState.silentActive = false
+		AimState.part = nil
+	end
+	refreshAim()
+	if not fromUI then
+		syncLuna(AimLockToggle, {
+			Name = "Aim Lock (Camera)",
+			Description = "Lock camera onto target head inside FOV (works on all executors)",
+			CurrentValue = aimLockEnabled,
+			Callback = onAimLockToggle,
+		}, aimLockEnabled)
+	end
 end
 
-setAim = function(state, fromUI)
+setSilentAim = function(state, fromUI)
 	state = (state == true)
 	if state and not installAimHook() then
-		warn("[Fly] executor ไม่รองรับ hookmetamethod/newcclosure/checkcaller — Silent Aim ใช้ไม่ได้")
-		notify("Silent Aim", "Executor not supported (needs hookmetamethod)")
-		aimEnabled = false
-		AimState.active = false
-		AimState.part = nil
+		warn("[Fly] executor ไม่รองรับ hookmetamethod/getrawmetatable — Silent Aim ใช้ไม่ได้")
+		notify("Silent Aim", "Executor not supported for Silent Aim (use Aim Lock instead)")
+		silentAimEnabled = false
+		AimState.silentActive = false
 		refreshAim()
-		syncLuna(AimToggle, aimToggleSettings(false), false)
-		return
+		syncLuna(SilentAimToggle, {
+			Name = "Silent Aim",
+			Description = "Redirect shots/skills/mouse without moving camera",
+			CurrentValue = false,
+			Callback = onSilentAimToggle,
+		}, false)
+		return false
 	end
-	aimEnabled = state
-	if not state then
+	silentAimEnabled = state
+	AimState.silentActive = state and AimState.active
+	if not isAnyAimOn() then
 		AimState.active = false
 		AimState.part = nil
 	end
 	refreshAim()
 	if not fromUI then
-		syncLuna(AimToggle, aimToggleSettings(state), state)
+		syncLuna(SilentAimToggle, {
+			Name = "Silent Aim",
+			Description = "Redirect shots/skills/mouse without moving camera",
+			CurrentValue = silentAimEnabled,
+			Callback = onSilentAimToggle,
+		}, silentAimEnabled)
+	end
+	return true
+end
+
+local function toggleFloatAim()
+	if isAnyAimOn() then
+		setAimLock(false, false)
+		setSilentAim(false, false)
+		return
+	end
+	if floatAimMode == "Aim Lock" then
+		setAimLock(true, false)
+	elseif floatAimMode == "Silent Aim" then
+		local ok = setSilentAim(true, false)
+		if not ok then
+			setAimLock(true, false)
+		end
+	else
+		setAimLock(true, false)
+		setSilentAim(true, false)
 	end
 end
 
@@ -1007,16 +1355,21 @@ local function setDebug(state)
 			refreshWake()
 			return
 		end
-		print("[AimDebug] ON — ลองกดใช้สกิล แล้วดูบรรทัด [AimDebug] ใน Developer Console (พิมพ์ /console ในแชท)")
+		print("[AimDebug] ON — ลองยิงหรือกดใช้สกิล แล้วดูใน /console")
 	end
 end
 
 local function stopAim()
-	aimEnabled = false
+	aimLockEnabled = false
+	silentAimEnabled = false
 	AimState.log = false
 	refreshWake()
 	AimState.active = false
+	AimState.silentActive = false
 	AimState.part = nil
+	pcall(function()
+		RunService:UnbindFromRenderStep(AIM_BIND_NAME)
+	end)
 	if aimGui then
 		aimGui:Destroy()
 		aimGui = nil
@@ -1025,245 +1378,10 @@ local function stopAim()
 	end
 end
 
-connections[#connections + 1] = RunService.RenderStepped:Connect(safeLoop("aim", updateAim))
+RunService:BindToRenderStep(AIM_BIND_NAME, Enum.RenderPriority.Camera.Value + 2, safeLoop("aim", onAimStep))
 
 --// ---------------------------------------------------------------
---// Fast Attack: ตีถี่อัตโนมัติใส่มอน (workspace.Enemies) และผู้เล่น (workspace.Characters)
---// ใช้ RE/RegisterAttack + RE/RegisterHit จาก ReplicatedStorage.Modules.Net โดยตรง
---// (และมีระบบสำรองจาก hook ถ้าเกมใช้ชื่ออื่น)
---// ---------------------------------------------------------------
-local fastConnection
-local fastLast = 0
-local fastSwingLast = 0
-local fastStatusText = ""
-local netAttackRemote, netHitRemote
-
-local function setFastStatus(text)
-	if fastStatus and fastStatusText ~= text then
-		fastStatusText = text
-		fastStatus.Text = text
-	end
-end
-
-local function resolveNetRemotes()
-	if netAttackRemote and netAttackRemote.Parent and netHitRemote and netHitRemote.Parent then
-		return netAttackRemote, netHitRemote
-	end
-	local ok, atk, hit = pcall(function()
-		local modules = ReplicatedStorage:FindFirstChild("Modules")
-		local net = modules and modules:FindFirstChild("Net")
-		if not net then
-			return nil, nil
-		end
-		return net:FindFirstChild("RE/RegisterAttack"), net:FindFirstChild("RE/RegisterHit")
-	end)
-	if ok and atk and hit then
-		netAttackRemote = atk
-		netHitRemote = hit
-		return atk, hit
-	end
-	return nil, nil
-end
-
-local function retargetArgs(value, enemy, part, depth)
-	local t = typeof(value)
-	if t == "Instance" then
-		if value:IsA("BasePart") then
-			return part
-		elseif value:IsA("Model") then
-			return enemy
-		end
-		return value
-	elseif t == "table" and depth < 4 then
-		local copy = {}
-		for k, v in pairs(value) do
-			copy[k] = retargetArgs(v, enemy, part, depth + 1)
-		end
-		return copy
-	end
-	return value
-end
-
-local function collectFastTargets(rootPos)
-	local targets = {}
-	local range = CONFIG.FastAttackRange
-
-	if fastTargetNpcs then
-		local folder = workspace:FindFirstChild(CONFIG.AimEnemyFolder)
-		if folder then
-			for _, enemy in ipairs(folder:GetChildren()) do
-				local hum = enemy:FindFirstChildOfClass("Humanoid")
-				local part = enemy:FindFirstChild("HumanoidRootPart") or enemy:FindFirstChild("Head")
-				if hum and part and hum.Health > 0 then
-					local dist = (part.Position - rootPos).Magnitude
-					if dist <= range then
-						targets[#targets + 1] = { model = enemy, part = part, dist = dist }
-					end
-				end
-			end
-		end
-	end
-
-	if fastTargetPlayers then
-		local localTeam = LocalPlayer.Team
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= LocalPlayer and not (fastTeamCheck and localTeam and player.Team == localTeam) then
-				local char = player.Character
-				if char then
-					local hum = char:FindFirstChildOfClass("Humanoid")
-					local part = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
-					if hum and part and hum.Health > 0 then
-						local dist = (part.Position - rootPos).Magnitude
-						if dist <= range then
-							targets[#targets + 1] = { model = char, part = part, dist = dist }
-						end
-					end
-				end
-			end
-		end
-	end
-
-	table.sort(targets, function(a, b)
-		return a.dist < b.dist
-	end)
-	return targets
-end
-
-local function fastStep()
-	local now = os.clock()
-	if now - fastLast < CONFIG.FastAttackInterval then
-		return
-	end
-
-	local character = LocalPlayer.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local tool = character and character:FindFirstChildOfClass("Tool")
-	if not (humanoid and root and humanoid.Health > 0 and tool) then
-		setFastStatus("Hold weapon")
-		return
-	end
-
-	local targets = collectFastTargets(root.Position)
-	if #targets == 0 then
-		setFastStatus("No target")
-		return
-	end
-
-	local count = math.min(#targets, CONFIG.FastAttackMaxTargets)
-	local atk, hit = resolveNetRemotes()
-
-	if atk and hit then
-		fastLast = now
-		if fastAutoSwing and now - fastSwingLast >= 0.25 then
-			fastSwingLast = now
-			pcall(function()
-				tool:Activate()
-			end)
-		end
-
-		local bladeHits = {}
-		for i = 1, count do
-			bladeHits[i] = { targets[i].model, targets[i].part }
-		end
-
-		pcall(function()
-			atk:FireServer(0)
-			hit:FireServer(targets[1].part, bladeHits)
-		end)
-		setFastStatus("Hit " .. tostring(count))
-		return
-	end
-
-	-- แผนสำรอง: ใช้ remote ที่จับได้จาก hook
-	local hitTemplate = AimState.captured.hit
-	if not hitTemplate then
-		setFastStatus("Tap attack 1x")
-		return
-	end
-
-	fastLast = now
-	AimState.replaying = true
-	local atkTemplate = AimState.captured.attack
-	if atkTemplate then
-		pcall(function()
-			atkTemplate.remote:FireServer(table.unpack(atkTemplate.args, 1, atkTemplate.args.n))
-		end)
-	end
-	for i = 1, count do
-		local args = hitTemplate.args
-		local out = { n = args.n }
-		for j = 1, args.n do
-			out[j] = retargetArgs(args[j], targets[i].model, targets[i].part, 0)
-		end
-		pcall(function()
-			hitTemplate.remote:FireServer(table.unpack(out, 1, out.n))
-		end)
-	end
-	AimState.replaying = false
-	setFastStatus("Hit " .. tostring(count))
-end
-
-local setFast
-
-local function onFastToggle(value)
-	setFast(value == true, true)
-end
-
-local function fastToggleSettings(state)
-	return {
-		Name = "Fast Attack",
-		Description = "Auto fast attack nearby enemies / players (hold a weapon)",
-		CurrentValue = state,
-		Callback = onFastToggle,
-	}
-end
-
-setFast = function(state, fromUI)
-	state = (state == true)
-	fastEnabled = state
-
-	local atk, hit = resolveNetRemotes()
-	if state and not (atk and hit) then
-		if installAimHook() then
-			AimState.capture = true
-			refreshWake()
-		end
-	else
-		AimState.capture = false
-		refreshWake()
-	end
-
-	setFastStatus(state and "ready" or "off")
-
-	if state then
-		if not fastConnection then
-			fastConnection = RunService.Heartbeat:Connect(safeLoop("fastattack", fastStep))
-		end
-	elseif fastConnection then
-		fastConnection:Disconnect()
-		fastConnection = nil
-	end
-
-	refreshFloating()
-	if not fromUI then
-		syncLuna(FastToggle, fastToggleSettings(state), state)
-	end
-end
-
-local function stopFast()
-	fastEnabled = false
-	AimState.capture = false
-	AimState.replaying = false
-	refreshWake()
-	if fastConnection then
-		fastConnection:Disconnect()
-		fastConnection = nil
-	end
-end
-
---// ---------------------------------------------------------------
---// ปุ่มลอย (ลากย้ายได้ / แตะเพื่อเปิด-ปิดบิน / +- ความเร็ว)
+--// ปุ่มลอย 3 แผง (ลากย้ายได้อิสระ)
 --// ---------------------------------------------------------------
 local function makeDraggable(handle, target, onClick)
 	local activeInput, startInputPos, startAbs, moved
@@ -1294,7 +1412,7 @@ local function makeDraggable(handle, target, onClick)
 		local isMouseDrag = activeInput.UserInputType == Enum.UserInputType.MouseButton1
 			and input.UserInputType == Enum.UserInputType.MouseMovement
 		if input ~= activeInput and not isMouseDrag then
-			return -- นิ้ว/เมาส์อื่น (เช่น นิ้วที่ใช้จอยสติ๊ก) ไม่เกี่ยว
+			return
 		end
 
 		local delta = Vector2.new(input.Position.X - startInputPos.X, input.Position.Y - startInputPos.Y)
@@ -1355,18 +1473,16 @@ local function createPanel(name, height, yOffset, xOffset)
 	panel.BorderSizePixel = 0
 	addCorner(panel, 12)
 	panel.Parent = floatGui
-	makeDraggable(panel, panel) -- ลากจากพื้นหลังแผงก็ย้ายได้
+	makeDraggable(panel, panel)
 	return panel
 end
 
---// ปุ่มหลัก: แตะ = สลับ ON/OFF, ลาก = ย้ายแผง
 local function addMainButton(panel, onClick)
 	local button = newButton(panel, "", UDim2.fromOffset(8, 8), UDim2.fromOffset(132, 40))
 	makeDraggable(button, panel, onClick)
 	return button
 end
 
---// แถว  [-]  ตัวเลข  [+]  (คืนค่า label ตัวเลข)
 local function addStepper(panel, onMinus, onPlus)
 	local minusButton = newButton(panel, "-", UDim2.fromOffset(8, 56), UDim2.fromOffset(32, 32))
 	minusButton.Activated:Connect(onMinus)
@@ -1381,7 +1497,7 @@ local function addStepper(panel, onMinus, onPlus)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Text = ""
 	label.Parent = panel
-	makeDraggable(label, panel) -- ลากจากตัวเลขก็ย้ายได้
+	makeDraggable(label, panel)
 
 	local plusButton = newButton(panel, "+", UDim2.fromOffset(108, 56), UDim2.fromOffset(32, 32))
 	plusButton.Activated:Connect(onPlus)
@@ -1392,7 +1508,6 @@ end
 local function createFloatingPanels()
 	floatGui = createGui("FlyHub_Float", 1000)
 
-	-- 1) Fly: เปิด/ปิดบิน + ความเร็ว
 	local flyPanel = createPanel("FlyPanel", 96, 0)
 	flyButton = addMainButton(flyPanel, function()
 		setFly(not wantFly, false)
@@ -1403,46 +1518,22 @@ local function createFloatingPanels()
 		changeSpeed(CONFIG.SpeedStep)
 	end)
 
-	-- 2) ESP: เปิด/ปิดเส้น
 	local espPanel = createPanel("ESPPanel", 56, 108)
 	espButton = addMainButton(espPanel, function()
-		setESP(espGui == nil, false)
+		setESP(not espEnabled, false)
 	end)
 
-	-- 3) Silent Aim: เปิด/ปิด + FOV
 	local aimPanel = createPanel("AimPanel", 96, 176)
-	aimButton = addMainButton(aimPanel, function()
-		setAim(not aimEnabled, false)
-	end)
+	aimButton = addMainButton(aimPanel, toggleFloatAim)
 	fovLabel = addStepper(aimPanel, function()
 		setFov(aimFov - CONFIG.AimFovStep, false)
 	end, function()
 		setFov(aimFov + CONFIG.AimFovStep, false)
 	end)
 
-	-- 4) Fast Attack: เปิด/ปิด (คอลัมน์ขวา)
-	local fastPanel = createPanel("FastPanel", 84, 0, 172)
-	fastButton = addMainButton(fastPanel, function()
-		setFast(not fastEnabled, false)
-	end)
-
-	fastStatus = Instance.new("TextLabel")
-	fastStatus.Active = true
-	fastStatus.Position = UDim2.fromOffset(8, 52)
-	fastStatus.Size = UDim2.fromOffset(132, 26)
-	fastStatus.BackgroundTransparency = 1
-	fastStatus.Font = Enum.Font.Gotham
-	fastStatus.TextSize = 11
-	fastStatus.TextWrapped = true
-	fastStatus.TextColor3 = Color3.fromRGB(200, 200, 210)
-	fastStatus.Text = "off"
-	fastStatus.Parent = fastPanel
-	makeDraggable(fastStatus, fastPanel)
-
 	floatPanels.fly = flyPanel
 	floatPanels.esp = espPanel
 	floatPanels.aim = aimPanel
-	floatPanels.fast = fastPanel
 
 	refreshFloating()
 end
@@ -1456,8 +1547,9 @@ connections[#connections + 1] = UserInputService.InputBegan:Connect(function(inp
 	notify("Fly", wantFly and "Fly: ON" or "Fly: OFF")
 end)
 
---// เกิดใหม่หลังตาย → ถ้ายังเปิดสวิตช์อยู่ ให้บินต่อ
+--// เกิดใหม่หลังตาย
 connections[#connections + 1] = LocalPlayer.CharacterAdded:Connect(function(character)
+	table.clear(noclipSaved)
 	releaseFly()
 	if not wantFly then
 		return
@@ -1470,13 +1562,13 @@ connections[#connections + 1] = LocalPlayer.CharacterAdded:Connect(function(char
 	end
 end)
 
---// ล้างตัวเองเมื่อรันสคริปต์ซ้ำ
+--// ล้างตัวเองเมื่อรันซ้ำ
 env.__FlyLunaCleanup = function()
 	wantFly = false
 	stopFly()
+	stopNoclip()
 	stopESP()
 	stopAim()
-	stopFast()
 	for _, connection in ipairs(connections) do
 		connection:Disconnect()
 	end
@@ -1492,28 +1584,45 @@ env.__FlyLunaCleanup = function()
 end
 
 print("[Hub] version " .. HUB_VERSION)
-
---// รายงานความสามารถของ executor (ดูใน /console ถ้า Aim ไม่ทำงาน)
 print(string.format("[Hub] executor: hookmetamethod=%s getrawmetatable=%s setreadonly=%s getnamecallmethod=%s checkcaller=%s newcclosure=%s",
 	tostring(hookmetamethod ~= nil), tostring(getrawmetatable ~= nil), tostring(setreadonly ~= nil),
 	tostring(getnamecallmethod ~= nil), tostring(checkcaller ~= nil), tostring(newcclosure ~= nil)))
 
---// สร้างปุ่มลอยก่อน (ใช้ได้แม้โหลด Luna ไม่สำเร็จ)
 createFloatingPanels()
 createFovCircle()
 
---// โหลด Luna UI (ลองหลายลิงก์เผื่อ branch เปลี่ยน)
---// ทดสอบแบบไม่ใช้ Luna: รัน  getgenv().HubNoLuna = true  ก่อนโหลดสคริปต์ (เหลือแค่ปุ่มลอย)
+--// โหลด Luna UI
+local function fetchText(url)
+	local ok, res = pcall(function()
+		return game:HttpGet(url)
+	end)
+	if ok and type(res) == "string" and #res > 200 then
+		return res
+	end
+	local req = request or http_request or (syn and syn.request) or (http and http.request)
+	if req then
+		local okR, resp = pcall(req, { Url = url, Method = "GET" })
+		if okR and type(resp) == "table" and type(resp.Body) == "string" and #resp.Body > 200 then
+			return resp.Body
+		end
+	end
+	return nil
+end
+
 if env.HubNoLuna then
 	print("[Hub] Luna skipped (HubNoLuna = true)")
 else
 	for _, url in ipairs(LUNA_URLS) do
-		local ok, library = pcall(function()
-			return loadstring(game:HttpGet(url, true))()
-		end)
-		if ok and library then
-			Luna = library
-			break
+		local src = fetchText(url)
+		if src then
+			local fn = loadstring(src)
+			if fn then
+				local okLib, lib = pcall(fn)
+				if okLib and type(lib) == "table" then
+					Luna = lib
+					break
+				end
+			end
 		end
 	end
 end
@@ -1522,9 +1631,13 @@ local function buildLunaUI()
 	local Window = Luna:CreateWindow({
 		Name = "Hub",
 		Subtitle = "LocalPlayer",
+		LogoID = nil,
 		LoadingEnabled = false,
+		LoadingTitle = "Fly Hub",
+		LoadingSubtitle = "Loading...",
 		ConfigSettings = {
-			ConfigFolder = "FlyHub",
+			RootFolder = nil,
+			ConfigFolder = "FlyHub_Main",
 		},
 		KeySystem = false,
 	})
@@ -1552,6 +1665,25 @@ local function buildLunaUI()
 		Callback = onSpeedSlider,
 	}, "FlySpeed")
 
+	NoclipToggle = Tab:CreateToggle({
+		Name = "Noclip",
+		Description = "Pass through walls and obstacles",
+		CurrentValue = false,
+		Callback = onNoclipToggle,
+	}, "NoclipToggle")
+
+	Tab:CreateToggle({
+		Name = "Auto Noclip on Fly",
+		Description = "Turn Noclip ON/OFF automatically when Fly toggles",
+		CurrentValue = false,
+		Callback = function(value)
+			autoNoclipWithFly = (value == true)
+			if autoNoclipWithFly and wantFly then
+				setNoclip(true, false)
+			end
+		end,
+	}, "AutoNoclipFly")
+
 	Tab:CreateToggle({
 		Name = "Fly Button",
 		Description = "Show / hide the floating fly button",
@@ -1564,11 +1696,7 @@ local function buildLunaUI()
 	}, "FlyButtonVisible")
 
 	Tab:CreateLabel({
-		Text = "Move: WASD / Joystick (flies where the camera looks)",
-		Style = 2,
-	})
-	Tab:CreateLabel({
-		Text = "Up: Space / E   |   Down: Shift / Q   |   Toggle: " .. CONFIG.ToggleKey.Name,
+		Text = "Move: WASD / Joystick | Up: Space / E | Down: Shift / Q | Key: " .. CONFIG.ToggleKey.Name,
 		Style = 2,
 	})
 
@@ -1581,11 +1709,38 @@ local function buildLunaUI()
 	})
 
 	ESPToggle = EspTab:CreateToggle({
-		Name = "ESP Lines",
-		Description = "Draw a line from screen center to every player",
+		Name = "ESP",
+		Description = "Enable ESP lines and team info",
 		CurrentValue = false,
 		Callback = onEspToggle,
 	}, "ESPLines")
+
+	EspTab:CreateToggle({
+		Name = "ESP Lines",
+		Description = "Draw a line from screen center to players",
+		CurrentValue = true,
+		Callback = function(value)
+			espShowLines = (value == true)
+		end,
+	}, "ESPShowLines")
+
+	EspTab:CreateToggle({
+		Name = "ESP Name & Team",
+		Description = "Show [Team] Name [Distance] above players",
+		CurrentValue = true,
+		Callback = function(value)
+			espShowNames = (value == true)
+		end,
+	}, "ESPShowNames")
+
+	EspTab:CreateToggle({
+		Name = "Team Color",
+		Description = "Color ESP by each player's team color",
+		CurrentValue = CONFIG.ESPUseTeamColor,
+		Callback = function(value)
+			CONFIG.ESPUseTeamColor = (value == true)
+		end,
+	}, "ESPTeamColor")
 
 	EspTab:CreateToggle({
 		Name = "ESP Button",
@@ -1598,11 +1753,6 @@ local function buildLunaUI()
 		end,
 	}, "ESPButtonVisible")
 
-	EspTab:CreateLabel({
-		Text = "Line color = team color (if the game has teams)",
-		Style = 2,
-	})
-
 	--// แท็บ Aim
 	local AimTab = Window:CreateTab({
 		Name = "Aim",
@@ -1611,12 +1761,46 @@ local function buildLunaUI()
 		ShowTitle = true,
 	})
 
-	AimToggle = AimTab:CreateToggle({
-		Name = "Silent Aim",
-		Description = "Aim at the nearest player inside the FOV circle",
+	AimLockToggle = AimTab:CreateToggle({
+		Name = "Aim Lock (Camera)",
+		Description = "Lock camera onto target head inside FOV (works on all executors)",
 		CurrentValue = false,
-		Callback = onAimToggle,
+		Callback = onAimLockToggle,
+	}, "AimLock")
+
+	SilentAimToggle = AimTab:CreateToggle({
+		Name = "Silent Aim",
+		Description = "Redirect shots/skills/mouse without moving camera",
+		CurrentValue = false,
+		Callback = onSilentAimToggle,
 	}, "SilentAim")
+
+	pcall(function()
+		AimTab:CreateDropdown({
+			Name = "Float Aim Mode",
+			Description = "What the floating Aim button turns on",
+			Options = { "Both", "Aim Lock", "Silent Aim" },
+			CurrentOption = { "Both" },
+			MultipleOptions = false,
+			SpecialType = nil,
+			Callback = function(option)
+				floatAimMode = extractOption(option, "Both")
+			end,
+		}, "FloatAimMode")
+	end)
+
+	AimTab:CreateSlider({
+		Name = "Aim Smooth (0 = Instant)",
+		Range = { 0, 15 },
+		Increment = 1,
+		CurrentValue = aimSmooth,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				aimSmooth = math.clamp(v, 0, 15)
+			end
+		end,
+	}, "AimSmooth")
 
 	FovSlider = AimTab:CreateSlider({
 		Name = "FOV Radius",
@@ -1627,34 +1811,59 @@ local function buildLunaUI()
 	}, "AimFov")
 
 	AimTab:CreateToggle({
-		Name = "Aim Button",
-		Description = "Show / hide the floating silent aim button",
-		CurrentValue = true,
+		Name = "Lock Head",
+		Description = "ON = Head | OFF = HumanoidRootPart",
+		CurrentValue = (CONFIG.AimPart == "Head"),
 		Callback = function(value)
-			if floatPanels.aim then
-				floatPanels.aim.Visible = (value == true)
-			end
+			CONFIG.AimPart = value and "Head" or "HumanoidRootPart"
 		end,
-	}, "AimButtonVisible")
-
-	AimTab:CreateToggle({
-		Name = "Show FOV Circle",
-		Description = "Draw the FOV circle at screen center",
-		CurrentValue = true,
-		Callback = function(value)
-			aimShowFov = (value == true)
-			refreshAim()
-		end,
-	}, "AimShowFov")
+	}, "AimLockHead")
 
 	AimTab:CreateToggle({
 		Name = "Team Check",
-		Description = "Ignore players on your team",
+		Description = "Ignore players on your own team",
 		CurrentValue = false,
 		Callback = function(value)
 			aimTeamCheck = (value == true)
 		end,
 	}, "AimTeamCheck")
+
+	pcall(function()
+		TeamDropdown = AimTab:CreateDropdown({
+			Name = "Target Team",
+			Description = "Aim at a specific team only (or All)",
+			Options = getTeamList(),
+			CurrentOption = { "All" },
+			MultipleOptions = false,
+			SpecialType = nil,
+			Callback = function(option)
+				aimTargetTeam = extractOption(option, "All")
+			end,
+		}, "AimTargetTeam")
+	end)
+
+	AimTab:CreateButton({
+		Name = "Refresh Teams",
+		Description = "Reload team list into Target Team dropdown",
+		Callback = function()
+			local list = getTeamList()
+			if TeamDropdown then
+				pcall(function()
+					TeamDropdown:Set({ Options = list, CurrentOption = { aimTargetTeam } })
+				end)
+			end
+			notify("Teams", "Found " .. tostring(#list - 1) .. " team(s)")
+		end,
+	})
+
+	AimTab:CreateToggle({
+		Name = "Wall Check",
+		Description = "Only lock onto visible targets (not behind walls)",
+		CurrentValue = false,
+		Callback = function(value)
+			aimWallCheck = (value == true)
+		end,
+	}, "AimWallCheck")
 
 	AimTab:CreateToggle({
 		Name = "Target Players",
@@ -1675,17 +1884,47 @@ local function buildLunaUI()
 	}, "AimTargetNpcs")
 
 	AimTab:CreateToggle({
-		Name = "Debug Log",
-		Description = "Print remote / mouse activity to the console (type /console)",
-		CurrentValue = false,
+		Name = "Show FOV Circle",
+		Description = "Draw the FOV circle at screen center",
+		CurrentValue = true,
 		Callback = function(value)
-			setDebug(value == true)
+			aimShowFov = (value == true)
+			refreshAim()
 		end,
-	}, "AimDebug")
+	}, "AimShowFov")
+
+	AimTab:CreateToggle({
+		Name = "Aim Button",
+		Description = "Show / hide the floating Aim button",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.aim then
+				floatPanels.aim.Visible = (value == true)
+			end
+		end,
+	}, "AimButtonVisible")
+
+	AimTab:CreateToggle({
+		Name = "Hook Camera Ray",
+		Description = "Silent Aim: redirect ViewportPointToRay / ScreenPointToRay",
+		CurrentValue = true,
+		Callback = function(value)
+			AimState.hookCameraRay = (value == true)
+		end,
+	}, "AimHookCameraRay")
+
+	AimTab:CreateToggle({
+		Name = "Hook Raycast (Guns/FPS)",
+		Description = "Silent Aim: redirect workspace:Raycast for gun/FPS games",
+		CurrentValue = true,
+		Callback = function(value)
+			AimState.hookRaycast = (value == true)
+		end,
+	}, "AimHookRaycast")
 
 	AimTab:CreateToggle({
 		Name = "Redirect Tool Remotes",
-		Description = "Also aim skills fired from the weapon's own remote (swords, etc.)",
+		Description = "Silent Aim: aim skills fired from equipped weapon remotes",
 		CurrentValue = true,
 		Callback = function(value)
 			AimState.toolRemotes = (value == true)
@@ -1693,18 +1932,36 @@ local function buildLunaUI()
 	}, "AimToolRemotes")
 
 	AimTab:CreateToggle({
+		Name = "Redirect All Combat Remotes",
+		Description = "Silent Aim: also redirect ReplicatedStorage remotes with target positions",
+		CurrentValue = false,
+		Callback = function(value)
+			AimState.allCombatRemotes = (value == true)
+		end,
+	}, "AimAllCombatRemotes")
+
+	AimTab:CreateToggle({
 		Name = "Face Target On Skill",
-		Description = "Turn your character toward the target when a skill fires (for skills that aim by facing)",
+		Description = "Turn character toward target when a skill fires",
 		CurrentValue = false,
 		Callback = function(value)
 			AimState.face = (value == true)
 		end,
 	}, "AimFace")
 
+	AimTab:CreateToggle({
+		Name = "Debug Log",
+		Description = "Print remote / mouse activity in /console",
+		CurrentValue = false,
+		Callback = function(value)
+			setDebug(value == true)
+		end,
+	}, "AimDebug")
+
 	pcall(function()
 		AimTab:CreateInput({
 			Name = "Extra Aim Remote Name",
-			Description = "Type a remote name from the Debug Log to aim it too",
+			Description = "Type a remote name from Debug Log to redirect it too",
 			PlaceholderText = "remote name",
 			CurrentValue = "",
 			Numeric = false,
@@ -1719,121 +1976,17 @@ local function buildLunaUI()
 			end,
 		}, "AimExtraRemote")
 	end)
-
-	AimTab:CreateLabel({
-		Text = "Target = nearest player/NPC to screen center, inside the circle. Text under the circle shows the current target.",
-		Style = 2,
-	})
-
-	--// แท็บ Fast Attack
-	local FastTab = Window:CreateTab({
-		Name = "Fast Attack",
-		Icon = "bolt",
-		ImageSource = "Material",
-		ShowTitle = true,
-	})
-
-	FastToggle = FastTab:CreateToggle(fastToggleSettings(false), "FastAttack")
-
-	FastTab:CreateSlider({
-		Name = "Attack Interval (ms)",
-		Range = { 20, 300 },
-		Increment = 10,
-		CurrentValue = math.floor(CONFIG.FastAttackInterval * 1000 + 0.5),
-		Callback = function(value)
-			local ms = tonumber(value)
-			if ms then
-				CONFIG.FastAttackInterval = ms / 1000
-			end
-		end,
-	}, "FastInterval")
-
-	FastTab:CreateSlider({
-		Name = "Attack Range (studs)",
-		Range = { 20, 150 },
-		Increment = 5,
-		CurrentValue = CONFIG.FastAttackRange,
-		Callback = function(value)
-			local v = tonumber(value)
-			if v then
-				CONFIG.FastAttackRange = v
-			end
-		end,
-	}, "FastRange")
-
-	FastTab:CreateSlider({
-		Name = "Max Targets",
-		Range = { 1, 10 },
-		Increment = 1,
-		CurrentValue = CONFIG.FastAttackMaxTargets,
-		Callback = function(value)
-			local v = tonumber(value)
-			if v then
-				CONFIG.FastAttackMaxTargets = math.max(1, math.floor(v + 0.5))
-			end
-		end,
-	}, "FastMaxTargets")
-
-	FastTab:CreateToggle({
-		Name = "Target Players (PvP)",
-		Description = "Hit nearby players in workspace.Characters",
-		CurrentValue = true,
-		Callback = function(value)
-			fastTargetPlayers = (value == true)
-		end,
-	}, "FastTargetPlayers")
-
-	FastTab:CreateToggle({
-		Name = "Target NPCs",
-		Description = "Hit nearby enemies in workspace." .. CONFIG.AimEnemyFolder,
-		CurrentValue = true,
-		Callback = function(value)
-			fastTargetNpcs = (value == true)
-		end,
-	}, "FastTargetNpcs")
-
-	FastTab:CreateToggle({
-		Name = "Team Check",
-		Description = "Ignore players on your team",
-		CurrentValue = true,
-		Callback = function(value)
-			fastTeamCheck = (value == true)
-		end,
-	}, "FastTeamCheck")
-
-	FastTab:CreateToggle({
-		Name = "Auto Swing",
-		Description = "Trigger tool swing animation automatically",
-		CurrentValue = true,
-		Callback = function(value)
-			fastAutoSwing = (value == true)
-		end,
-	}, "FastAutoSwing")
-
-	FastTab:CreateToggle({
-		Name = "Fast Button",
-		Description = "Show / hide the floating fast attack button",
-		CurrentValue = true,
-		Callback = function(value)
-			if floatPanels.fast then
-				floatPanels.fast.Visible = (value == true)
-			end
-		end,
-	}, "FastButtonVisible")
-
-	FastTab:CreateLabel({
-		Text = "Hold a weapon and turn on Fast Attack. Uses RE/RegisterAttack & RE/RegisterHit automatically.",
-		Style = 2,
-	})
 end
 
 if Luna then
 	local okUI, errUI = pcall(buildLunaUI)
 	if not okUI then
 		warn("[Hub] Luna UI error: " .. tostring(errUI))
+		notify("Hub", "Luna UI error (see /console) - floating buttons still work")
 	else
 		print("[Hub] Luna UI ready")
 	end
 elseif not env.HubNoLuna then
 	warn("[Fly] โหลด Luna UI ไม่สำเร็จ — ใช้ปุ่มลอย หรือปุ่ม " .. CONFIG.ToggleKey.Name .. " เปิด/ปิดบินแทน")
+	notify("Hub", "Luna UI failed to load - using floating buttons")
 end
