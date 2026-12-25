@@ -36,9 +36,9 @@ local CONFIG = {
 
 	-- Fast Attack
 	FastAttackRange         = 60,
-	FastAttackInterval      = 0.05,
+	FastAttackInterval      = 0.12,
 	FastAttackWindow        = 1.0,
-	FastAttackClickInterval = 0.25,
+	FastAttackClickInterval = 0.3,
 	FastAttackMaxTargets    = 3,
 	FastAttackRemotes       = { ["RE/RegisterAttack"] = "attack", ["RE/RegisterHit"] = "hit" },
 	FastAttackAutoDetect    = true,
@@ -966,7 +966,8 @@ local function setupAimImpl()
 			local name = tostring(self.Name)
 
 			-- Fast Attack: จำ "การตีปกติ" ของเกม (เช่น RE/RegisterAttack และ Util.108 / Common.61 / RE/RegisterHit)
-			if state.capture and not state.replaying and method == "FireServer" then
+			if state.capture and not state.replaying and method == "FireServer"
+				and name ~= "RE/InputTelemetry" and name ~= "RE/OnAnalyticsActivity" then
 				local kind = CONFIG.FastAttackRemotes[name]
 				local auto = false
 				if not kind and CONFIG.FastAttackAutoDetect then
@@ -1576,6 +1577,9 @@ end
 
 local function fastStep()
 	local now = os.clock()
+	if now - fastLast < CONFIG.FastAttackInterval then
+		return
+	end
 
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
