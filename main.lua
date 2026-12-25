@@ -33,6 +33,15 @@ local CONFIG = {
 	AimPart        = "Head",
 	AimPrediction  = 0.08,
 	AimFovColor    = Color3.fromRGB(255, 255, 255),
+
+	-- Fast Attack
+	FastAttackRange         = 60,
+	FastAttackInterval      = 0.05,
+	FastAttackWindow        = 1.0,
+	FastAttackClickInterval = 0.25,
+	FastAttackMaxTargets    = 3,
+	FastAttackRemotes       = { ["RE/RegisterAttack"] = "attack", ["RE/RegisterHit"] = "hit" },
+	FastAttackAutoDetect    = true,
 }
 
 local COLORS = {
@@ -42,7 +51,7 @@ local COLORS = {
 	Off    = Color3.fromRGB(150, 55, 55),
 }
 
-local HUB_VERSION = "2026-12-22 r12"
+local HUB_VERSION = "2026-12-25 r13"
 
 local LUNA_URLS = {
 	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua",
@@ -76,7 +85,7 @@ if env.__FlyLunaCleanup then
 end
 
 --// State
-local Luna, FlyToggle, SpeedSlider, NoclipToggle, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown
+local Luna, FlyToggle, SpeedSlider, NoclipToggle, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown, FastToggle
 local speed = CONFIG.DefaultSpeed
 local wantFly = false
 local flying = false
@@ -91,7 +100,7 @@ local noclipSaved = {}
 local connections = {}
 
 -- Floating UI
-local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel
+local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel, fastButton, fastStatus
 local floatPanels = {}
 
 -- ESP
@@ -116,6 +125,14 @@ local aimTargetNpcs = true
 local aimTargetTeam = "All"
 local aimFov = CONFIG.AimDefaultFov
 local AIM_BIND_NAME = "FlyHub_Aim"
+
+-- Fast Attack
+local fastEnabled = false
+local fastAuto = true
+local fastContinuous = true
+local fastTargetNpcs = true
+local fastTargetPlayers = true
+local fastTeamCheck = true
 
 --// ControlModule
 local ControlModule
@@ -246,6 +263,7 @@ local function refreshFloating()
 	setButtonState(flyButton, "Fly", wantFly)
 	setButtonState(espButton, "ESP", espEnabled)
 	setButtonState(aimButton, "Aim", isAnyAimOn())
+	setButtonState(fastButton, "Fast", fastEnabled)
 	if speedLabel then
 		speedLabel.Text = "SPD " .. tostring(math.floor(speed + 0.5))
 	end
@@ -688,6 +706,11 @@ AimState.screen = nil
 AimState.camPos = nil
 AimState.debug = false
 AimState.log = false
+AimState.logAll = false
+AimState.capture = false
+AimState.replaying = false
+AimState.captured = AimState.captured or { hitByTool = {} }
+AimState.captured.hitByTool = AimState.captured.hitByTool or {}
 AimState.lastSkill = nil
 AimState.hookCameraRay = true
 AimState.hookRaycast = true
@@ -696,7 +719,7 @@ AimState.allCombatRemotes = false
 AimState.face = false
 
 local function refreshWake()
-	AimState.debug = (AimState.log == true)
+	AimState.debug = (AimState.log == true) or (AimState.logAll == true) or (AimState.capture == true)
 end
 
 local HOOK_VERSION = 2
@@ -942,6 +965,46 @@ local function setupAimImpl()
 			local args = table.pack(...)
 			local name = tostring(self.Name)
 
+			-- Fast Attack: จำ "การตีปกติ" ของเกม (เช่น RE/RegisterAttack และ Util.108 / Common.61 / RE/RegisterHit)
+			if state.capture and not state.replaying and method == "FireServer" then
+				local kind = CONFIG.FastAttackRemotes[name]
+				local auto = false
+				if not kind and CONFIG.FastAttackAutoDetect then
+					local named = state.captured.hit and not state.captured.hit.auto
+					if not named then
+						local folder = findEnemyFolder()
+						if refsCombatTarget(args, folder, 0) then
+							kind = "hit"
+							auto = true
+							if state.autoHitName ~= name then
+								state.autoHitName = name
+								print("[FastAttack] auto-detected hit remote: " .. name)
+							end
+						end
+					end
+				end
+				if kind then
+					local entry = { remote = self, args = args, auto = auto }
+					state.captured[kind] = entry
+					if kind == "hit" then
+						local ch = LocalPlayer.Character
+						local tool = ch and ch:FindFirstChildOfClass("Tool")
+						if tool then
+							state.captured.hitByTool[tool.Name] = entry
+						end
+					end
+					state.lastAttack = os.clock()
+				end
+			end
+
+			if state.logAll then
+				local types = {}
+				for i = 1, args.n do
+					types[i] = typeof(args[i])
+				end
+				dbg("all_" .. name, string.format("%s %s(%s)", method, name, table.concat(types, ", ")))
+			end
+
 			local named = CONFIG.AimRemoteNames[name] == true
 			local toolRemote = (not named) and state.toolRemotes and isToolRemote(self)
 			local combatRemote = (not named) and (not toolRemote) and state.allCombatRemotes
@@ -1033,7 +1096,7 @@ local function installAimHook()
 	if getnamecallmethod and not ncOk then
 		local oldNamecall = hookMeta("__namecall", function(self, ...)
 			local st = env.__FlyHubAim
-			if st and (st.silentActive or st.debug) then
+			if st and (st.silentActive or st.debug or st.capture) then
 				local impl = env.__FlyHubAimNamecall
 				if impl then
 					return impl(oldNamecall, self, ...)
@@ -1381,7 +1444,332 @@ end
 RunService:BindToRenderStep(AIM_BIND_NAME, Enum.RenderPriority.Camera.Value + 2, safeLoop("aim", onAimStep))
 
 --// ---------------------------------------------------------------
---// ปุ่มลอย 3 แผง (ลากย้ายได้อิสระ)
+--// Fast Attack: จำ "การตีปกติ" ของเกม (RE/RegisterAttack + remote ตีเช่น Util/Common)
+--// แล้วยิงซ้ำถี่ ๆ ใส่มอน/ผู้เล่นที่อยู่ใกล้
+--// ---------------------------------------------------------------
+local fastConnection
+local fastLast = 0
+local fastLearned = false
+local fastStatusText = ""
+
+local function setFastStatus(text)
+	if fastStatus and fastStatusText ~= text then
+		fastStatusText = text
+		fastStatus.Text = text
+	end
+end
+
+local function retargetHitArg(value, enemy, part, depth)
+	local t = typeof(value)
+	if t == "Instance" then
+		if value:IsA("BasePart") then
+			return part
+		elseif value:IsA("Model") then
+			return enemy
+		end
+		return value
+	elseif t == "table" and depth < 4 then
+		local copy = {}
+		for k, v in pairs(value) do
+			copy[k] = retargetHitArg(v, enemy, part, depth + 1)
+		end
+		return copy
+	end
+	return value
+end
+
+local function fireFastHit(template, enemy, part)
+	local args = template.args
+	local out = { n = args.n }
+	for i = 1, args.n do
+		out[i] = retargetHitArg(args[i], enemy, part, 0)
+	end
+	pcall(function()
+		template.remote:FireServer(table.unpack(out, 1, out.n))
+	end)
+end
+
+local clickMethods = {
+	{
+		name = "Tool:Activate",
+		fn = function(tool)
+			tool:Activate()
+		end,
+	},
+	{
+		name = "VirtualUser",
+		fn = function()
+			local vu = game:GetService("VirtualUser")
+			vu:CaptureController()
+			vu:Button1Down(Vector2.new(1280, 672))
+			task.wait(0.03)
+			vu:Button1Up(Vector2.new(1280, 672))
+		end,
+	},
+	{
+		name = "VirtualInput",
+		fn = function()
+			local vim = game:GetService("VirtualInputManager")
+			local size = workspace.CurrentCamera.ViewportSize
+			vim:SendMouseButtonEvent(size.X * 0.5, size.Y * 0.5, 0, true, game, 1)
+			task.wait(0.03)
+			vim:SendMouseButtonEvent(size.X * 0.5, size.Y * 0.5, 0, false, game, 1)
+		end,
+	},
+}
+local clickIndex = 1
+local lockedMethod = nil
+local pendingMethod = 1
+local clickFails = 0
+local clickWraps = 0
+local clickBusy = false
+local lastClickTime = 0
+local pendingClickAt = nil
+
+local function resetFastState()
+	clickIndex = 1
+	lockedMethod = nil
+	clickFails = 0
+	clickWraps = 0
+	pendingClickAt = nil
+end
+
+local function autoClick(now, tool)
+	if pendingClickAt then
+		if (AimState.lastAttack or 0) >= pendingClickAt then
+			lockedMethod = pendingMethod
+			clickFails = 0
+			pendingClickAt = nil
+		elseif now - pendingClickAt > 0.5 then
+			pendingClickAt = nil
+			if lockedMethod then
+				clickFails = clickFails + 1
+				if clickFails >= 3 then
+					clickFails = 0
+					clickIndex = lockedMethod % #clickMethods + 1
+					lockedMethod = nil
+				end
+			else
+				if clickIndex == #clickMethods then
+					clickWraps = clickWraps + 1
+				end
+				clickIndex = clickIndex % #clickMethods + 1
+			end
+		end
+	end
+
+	if pendingClickAt or clickBusy or now - lastClickTime < CONFIG.FastAttackClickInterval then
+		return
+	end
+
+	local idx = lockedMethod or clickIndex
+	lastClickTime = now
+	pendingClickAt = now
+	pendingMethod = idx
+	clickBusy = true
+	local method = clickMethods[idx]
+	task.spawn(function()
+		pcall(method.fn, tool)
+		clickBusy = false
+	end)
+end
+
+local function fastStep()
+	local now = os.clock()
+
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	if not (humanoid and root and humanoid.Health > 0 and tool) then
+		setFastStatus("Hold a weapon")
+		return
+	end
+
+	local targets = {}
+	local rootPos = root.Position
+
+	if fastTargetNpcs then
+		local folder = workspace:FindFirstChild(CONFIG.AimEnemyFolder)
+		if folder then
+			for _, enemy in ipairs(folder:GetChildren()) do
+				local enemyHumanoid = enemy:FindFirstChildOfClass("Humanoid")
+				local part = enemy:FindFirstChild("HumanoidRootPart") or enemy:FindFirstChild("UpperTorso") or enemy:FindFirstChild("Head")
+				if enemyHumanoid and part and enemyHumanoid.Health > 0 then
+					local dist = (part.Position - rootPos).Magnitude
+					if dist <= CONFIG.FastAttackRange then
+						targets[#targets + 1] = { enemy = enemy, part = part, dist = dist }
+					end
+				end
+			end
+		end
+	end
+
+	if fastTargetPlayers then
+		local localTeam = LocalPlayer.Team
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer then
+				local sameTeam = fastTeamCheck and (
+					(localTeam ~= nil and player.Team == localTeam)
+					or (localTeam == nil and not LocalPlayer.Neutral and not player.Neutral and player.TeamColor == LocalPlayer.TeamColor)
+				)
+				if not sameTeam then
+					local pChar = player.Character
+					local pHum = pChar and pChar:FindFirstChildOfClass("Humanoid")
+					local pPart = pChar and (pChar:FindFirstChild("HumanoidRootPart") or pChar:FindFirstChild("UpperTorso") or pChar:FindFirstChild("Head"))
+					if pHum and pPart and pHum.Health > 0 then
+						local dist = (pPart.Position - rootPos).Magnitude
+						if dist <= CONFIG.FastAttackRange then
+							targets[#targets + 1] = { enemy = pChar, part = pPart, dist = dist }
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if #targets == 0 then
+		setFastStatus("No target in range")
+		return
+	end
+
+	local hitTemplate = AimState.captured.hitByTool[tool.Name] or AimState.captured.hit
+	local lastAtk = AimState.lastAttack or 0
+	local needLearn = (not hitTemplate) or (not fastContinuous and (now - lastAtk) >= CONFIG.FastAttackWindow)
+
+	if fastAuto and needLearn then
+		autoClick(now, tool)
+	end
+
+	if not hitTemplate then
+		if not fastAuto then
+			setFastStatus("Attack once to learn")
+		elseif clickWraps >= 1 then
+			setFastStatus("Tap attack once")
+		else
+			setFastStatus("Learning (" .. clickMethods[clickIndex].name .. ")")
+		end
+		return
+	end
+
+	if not fastLearned then
+		fastLearned = true
+		notify("Fast Attack", "Learned remote: " .. tostring(hitTemplate.remote.Name))
+		print("[FastAttack] learned remote: " .. tostring(hitTemplate.remote.Name))
+	end
+
+	if not fastContinuous and (now - lastAtk) >= CONFIG.FastAttackWindow then
+		setFastStatus(fastAuto and ("Auto-click: " .. (lockedMethod and clickMethods[lockedMethod].name or clickMethods[clickIndex].name)) or "Tap attack to boost")
+		return
+	end
+
+	if now - fastLast < CONFIG.FastAttackInterval then
+		return
+	end
+
+	table.sort(targets, function(a, b)
+		return a.dist < b.dist
+	end)
+
+	fastLast = now
+	AimState.replaying = true
+
+	local attackTemplate = AimState.captured.attack
+	if attackTemplate then
+		pcall(function()
+			attackTemplate.remote:FireServer(table.unpack(attackTemplate.args, 1, attackTemplate.args.n))
+		end)
+	end
+	local count = math.min(#targets, CONFIG.FastAttackMaxTargets)
+	for i = 1, count do
+		fireFastHit(hitTemplate, targets[i].enemy, targets[i].part)
+	end
+
+	AimState.replaying = false
+	setFastStatus("Hitting " .. tostring(count) .. " (" .. tostring(hitTemplate.remote.Name) .. ")")
+end
+
+local setFast
+
+local function onFastToggle(value)
+	if syncing then
+		return
+	end
+	setFast(value == true, true)
+end
+
+local function fastToggleSettings(state)
+	return {
+		Name = "Fast Attack",
+		Description = "Learns attack remote (Util/Common/RegisterHit) & hits nearby targets fast",
+		CurrentValue = state,
+		Callback = onFastToggle,
+	}
+end
+
+setFast = function(state, fromUI)
+	state = (state == true)
+	local failed = false
+	if state and not installAimHook() then
+		warn("[Fly] executor ไม่รองรับ hook — Fast Attack ใช้ไม่ได้")
+		notify("Fast Attack", "Executor not supported (needs hookmetamethod)")
+		state = false
+		failed = true
+	end
+
+	fastEnabled = state
+	AimState.capture = state
+	refreshWake()
+	resetFastState()
+	setFastStatus(state and "starting..." or "off")
+
+	if state then
+		if not fastConnection then
+			fastLearned = AimState.captured.hit ~= nil
+			fastConnection = RunService.Heartbeat:Connect(safeLoop("fastattack", fastStep))
+		end
+		if not fastLearned then
+			notify("Fast Attack", "Hold a weapon near an enemy/player - auto-learning attack...")
+		end
+	elseif fastConnection then
+		fastConnection:Disconnect()
+		fastConnection = nil
+	end
+
+	refreshFloating()
+	if failed or not fromUI then
+		syncLuna(FastToggle, fastToggleSettings(state), state)
+	end
+end
+
+local function setLogAll(state)
+	AimState.logAll = (state == true)
+	refreshWake()
+	if AimState.logAll then
+		if not installAimHook() then
+			warn("[Fly] executor ไม่รองรับ hook — Log Remotes ใช้ไม่ได้")
+			AimState.logAll = false
+			refreshWake()
+			return
+		end
+		print("[AimDebug] Log Remotes ON — ตีมอน/ใช้สกิลปกติ แล้วดูชื่อ remote ใน /console")
+	end
+end
+
+local function stopFast()
+	fastEnabled = false
+	AimState.capture = false
+	AimState.replaying = false
+	AimState.logAll = false
+	refreshWake()
+	if fastConnection then
+		fastConnection:Disconnect()
+		fastConnection = nil
+	end
+end
+
+--// ---------------------------------------------------------------
+--// ปุ่มลอย 4 แผง (ลากย้ายได้อิสระ)
 --// ---------------------------------------------------------------
 local function makeDraggable(handle, target, onClick)
 	local activeInput, startInputPos, startAbs, moved
@@ -1531,9 +1919,28 @@ local function createFloatingPanels()
 		setFov(aimFov + CONFIG.AimFovStep, false)
 	end)
 
+	local fastPanel = createPanel("FastPanel", 84, 0, 172)
+	fastButton = addMainButton(fastPanel, function()
+		setFast(not fastEnabled, false)
+	end)
+
+	fastStatus = Instance.new("TextLabel")
+	fastStatus.Active = true
+	fastStatus.Position = UDim2.fromOffset(8, 52)
+	fastStatus.Size = UDim2.fromOffset(132, 26)
+	fastStatus.BackgroundTransparency = 1
+	fastStatus.Font = Enum.Font.Gotham
+	fastStatus.TextSize = 11
+	fastStatus.TextWrapped = true
+	fastStatus.TextColor3 = Color3.fromRGB(200, 200, 210)
+	fastStatus.Text = "off"
+	fastStatus.Parent = fastPanel
+	makeDraggable(fastStatus, fastPanel)
+
 	floatPanels.fly = flyPanel
 	floatPanels.esp = espPanel
 	floatPanels.aim = aimPanel
+	floatPanels.fast = fastPanel
 
 	refreshFloating()
 end
@@ -1569,6 +1976,7 @@ env.__FlyLunaCleanup = function()
 	stopNoclip()
 	stopESP()
 	stopAim()
+	stopFast()
 	for _, connection in ipairs(connections) do
 		connection:Disconnect()
 	end
@@ -1976,6 +2384,120 @@ local function buildLunaUI()
 			end,
 		}, "AimExtraRemote")
 	end)
+
+	--// แท็บ Fast Attack
+	local FastTab = Window:CreateTab({
+		Name = "Fast Attack",
+		Icon = "bolt",
+		ImageSource = "Material",
+		ShowTitle = true,
+	})
+
+	FastToggle = FastTab:CreateToggle(fastToggleSettings(false), "FastAttack")
+
+	FastTab:CreateSlider({
+		Name = "Attack Interval (ms)",
+		Range = { 20, 300 },
+		Increment = 10,
+		CurrentValue = math.floor(CONFIG.FastAttackInterval * 1000 + 0.5),
+		Callback = function(value)
+			local ms = tonumber(value)
+			if ms then
+				CONFIG.FastAttackInterval = ms / 1000
+			end
+		end,
+	}, "FastInterval")
+
+	FastTab:CreateSlider({
+		Name = "Attack Range (studs)",
+		Range = { 20, 150 },
+		Increment = 5,
+		CurrentValue = CONFIG.FastAttackRange,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				CONFIG.FastAttackRange = v
+			end
+		end,
+	}, "FastRange")
+
+	FastTab:CreateSlider({
+		Name = "Max Targets",
+		Range = { 1, 8 },
+		Increment = 1,
+		CurrentValue = CONFIG.FastAttackMaxTargets,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				CONFIG.FastAttackMaxTargets = math.max(1, math.floor(v + 0.5))
+			end
+		end,
+	}, "FastMaxTargets")
+
+	FastTab:CreateToggle({
+		Name = "Auto Click (Learn)",
+		Description = "Automatically swing weapon to learn the game's hit remote",
+		CurrentValue = true,
+		Callback = function(value)
+			fastAuto = (value == true)
+		end,
+	}, "FastAuto")
+
+	FastTab:CreateToggle({
+		Name = "Continuous Hit (No Wait)",
+		Description = "Keep firing learned hit remote continuously without waiting for swings",
+		CurrentValue = true,
+		Callback = function(value)
+			fastContinuous = (value == true)
+		end,
+	}, "FastContinuous")
+
+	FastTab:CreateToggle({
+		Name = "Target NPCs (Enemies)",
+		Description = "Hit enemies in workspace." .. CONFIG.AimEnemyFolder,
+		CurrentValue = true,
+		Callback = function(value)
+			fastTargetNpcs = (value == true)
+		end,
+	}, "FastTargetNpcs")
+
+	FastTab:CreateToggle({
+		Name = "Target Players (PvP)",
+		Description = "Hit nearby players in range",
+		CurrentValue = true,
+		Callback = function(value)
+			fastTargetPlayers = (value == true)
+		end,
+	}, "FastTargetPlayers")
+
+	FastTab:CreateToggle({
+		Name = "Team Check",
+		Description = "Ignore players on your team during Fast Attack",
+		CurrentValue = true,
+		Callback = function(value)
+			fastTeamCheck = (value == true)
+		end,
+	}, "FastTeamCheck")
+
+	FastTab:CreateToggle({
+		Name = "Fast Button",
+		Description = "Show / hide the floating Fast button",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.fast then
+				floatPanels.fast.Visible = (value == true)
+			end
+		end,
+	}, "FastButtonVisible")
+
+	FastTab:CreateToggle({
+		Name = "Log Remotes",
+		Description = "Print every remote call to /console",
+		CurrentValue = false,
+		Callback = function(value)
+			setLogAll(value == true)
+		end,
+	}, "FastLogRemotes")
 end
 
 if Luna then
