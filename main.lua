@@ -437,7 +437,7 @@ local function onNoclipStep()
 	if not character then
 		return
 	end
-	for _, part in ipairs(character:GetDescendants()) do
+	for _, part in ipairs(character:GetChildren()) do
 		if part:IsA("BasePart") and part.CanCollide then
 			if noclipSaved[part] == nil then
 				noclipSaved[part] = true
@@ -712,8 +712,8 @@ AimState.replaying = false
 AimState.captured = AimState.captured or { hitByTool = {} }
 AimState.captured.hitByTool = AimState.captured.hitByTool or {}
 AimState.lastSkill = nil
-AimState.hookCameraRay = true
-AimState.hookRaycast = true
+AimState.hookCameraRay = false
+AimState.hookRaycast = false
 AimState.toolRemotes = true
 AimState.allCombatRemotes = false
 AimState.face = false
@@ -763,6 +763,44 @@ local function hookMeta(metaName, fn)
 		end
 	end
 	return nil
+end
+
+local function findEnemyFolder()
+	local ok, folder = pcall(function()
+		return workspace:FindFirstChild(CONFIG.AimEnemyFolder)
+	end)
+	if ok then
+		return folder
+	end
+	return nil
+end
+
+local function refsCombatTarget(value, folder, depth)
+	local t = typeof(value)
+	if t == "Instance" then
+		local myChar = LocalPlayer.Character
+		if myChar and value:IsDescendantOf(myChar) then
+			return false
+		end
+		local p = value
+		for _ = 1, 4 do
+			if p == nil then
+				return false
+			end
+			if (folder and p == folder) or p:FindFirstChildOfClass("Humanoid") then
+				return true
+			end
+			p = p.Parent
+		end
+		return false
+	elseif t == "table" and depth < 2 then
+		for _, v in pairs(value) do
+			if refsCombatTarget(v, folder, depth + 1) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function setupAimImpl()
@@ -1580,6 +1618,7 @@ local function fastStep()
 	if now - fastLast < CONFIG.FastAttackInterval then
 		return
 	end
+	fastLast = now
 
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -2326,8 +2365,8 @@ local function buildLunaUI()
 
 	AimTab:CreateToggle({
 		Name = "Hook Camera Ray",
-		Description = "Silent Aim: redirect ViewportPointToRay / ScreenPointToRay",
-		CurrentValue = true,
+		Description = "Silent Aim: redirect ViewportPointToRay / ScreenPointToRay (may lag on mobile)",
+		CurrentValue = false,
 		Callback = function(value)
 			AimState.hookCameraRay = (value == true)
 		end,
@@ -2335,8 +2374,8 @@ local function buildLunaUI()
 
 	AimTab:CreateToggle({
 		Name = "Hook Raycast (Guns/FPS)",
-		Description = "Silent Aim: redirect workspace:Raycast for gun/FPS games",
-		CurrentValue = true,
+		Description = "Silent Aim: redirect workspace:Raycast (may lag on mobile)",
+		CurrentValue = false,
 		Callback = function(value)
 			AimState.hookRaycast = (value == true)
 		end,
