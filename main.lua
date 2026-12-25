@@ -51,13 +51,13 @@ local COLORS = {
 	Off    = Color3.fromRGB(150, 55, 55),
 }
 
-local HUB_VERSION = "2026-12-25 r13"
+local HUB_VERSION = "2026-12-25 r14"
 
 local LUNA_URLS = {
-	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua",
-	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/master/source.lua",
 	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/main/source.lua",
+	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua",
 	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/main/source.lua",
+	"https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/master/source.lua",
 }
 
 --// Services
@@ -1996,13 +1996,21 @@ print(string.format("[Hub] executor: hookmetamethod=%s getrawmetatable=%s setrea
 	tostring(hookmetamethod ~= nil), tostring(getrawmetatable ~= nil), tostring(setreadonly ~= nil),
 	tostring(getnamecallmethod ~= nil), tostring(checkcaller ~= nil), tostring(newcclosure ~= nil)))
 
-createFloatingPanels()
-createFovCircle()
+local okFloat, errFloat = pcall(createFloatingPanels)
+if not okFloat then
+	warn("[Hub] createFloatingPanels error: " .. tostring(errFloat))
+	notify("Hub Error", "Float UI: " .. tostring(errFloat))
+end
+
+local okFov, errFov = pcall(createFovCircle)
+if not okFov then
+	warn("[Hub] createFovCircle error: " .. tostring(errFov))
+end
 
 --// โหลด Luna UI
 local function fetchText(url)
 	local ok, res = pcall(function()
-		return game:HttpGet(url)
+		return game:HttpGet(url, true)
 	end)
 	if ok and type(res) == "string" and #res > 200 then
 		return res
@@ -2023,13 +2031,17 @@ else
 	for _, url in ipairs(LUNA_URLS) do
 		local src = fetchText(url)
 		if src then
-			local fn = loadstring(src)
+			local fn, compileErr = loadstring(src)
 			if fn then
 				local okLib, lib = pcall(fn)
 				if okLib and type(lib) == "table" then
 					Luna = lib
 					break
+				elseif not okLib then
+					warn("[Hub] Luna init error: " .. tostring(lib))
 				end
+			else
+				warn("[Hub] Luna compile error: " .. tostring(compileErr))
 			end
 		end
 	end
@@ -2039,13 +2051,9 @@ local function buildLunaUI()
 	local Window = Luna:CreateWindow({
 		Name = "Hub",
 		Subtitle = "LocalPlayer",
-		LogoID = nil,
 		LoadingEnabled = false,
-		LoadingTitle = "Fly Hub",
-		LoadingSubtitle = "Loading...",
 		ConfigSettings = {
-			RootFolder = nil,
-			ConfigFolder = "FlyHub_Main",
+			ConfigFolder = "FlyHub",
 		},
 		KeySystem = false,
 	})
