@@ -20,6 +20,9 @@ local CONFIG = {
 	DefaultWalkSpeed = 50,
 	MinWalkSpeed     = 16,
 	MaxWalkSpeed     = 300,
+	DefaultJumpPower = 100,
+	MinJumpPower     = 50,
+	MaxJumpPower     = 300,
 
 	-- ESP
 	ESPUseTeamColor = true,
@@ -491,8 +494,14 @@ end
 local function onWalkSpeedStep()
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 and humanoid.WalkSpeed ~= walkSpeedValue then
-		humanoid.WalkSpeed = walkSpeedValue
+	if humanoid and humanoid.Health > 0 then
+		if humanoid.WalkSpeed ~= walkSpeedValue then
+			humanoid.WalkSpeed = walkSpeedValue
+		end
+		humanoid.UseJumpPower = true
+		if humanoid.JumpPower ~= jumpPowerValue then
+			humanoid.JumpPower = jumpPowerValue
+		end
 	end
 end
 
@@ -506,6 +515,7 @@ local function stopWalkSpeed()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = 16
+		humanoid.JumpPower = 50
 	end
 end
 
@@ -515,6 +525,75 @@ local function startWalkSpeed()
 	end
 	walkSpeedEnabled = true
 	walkSpeedConnection = RunService.Heartbeat:Connect(safeLoop("walkspeed", onWalkSpeedStep))
+end
+
+--// ยืนบนน้ำ / แก้จมน้ำ
+local function stopWaterWalk()
+	waterWalkEnabled = false
+	if waterWalkConnection then
+		waterWalkConnection:Disconnect()
+		waterWalkConnection = nil
+	end
+	if waterPlatform then
+		waterPlatform:Destroy()
+		waterPlatform = nil
+	end
+end
+
+local function onWaterWalkStep()
+	local character = LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (root and humanoid and humanoid.Health > 0) then
+		return
+	end
+	local pos = root.Position
+	local terrain = workspace.Terrain
+	local inWater = humanoid:GetState() == Enum.HumanoidStateType.Swimming
+	if not inWater and terrain then
+		local region = Region3.new(pos - Vector3.new(2, 6, 2), pos + Vector3.new(2, 2, 2)):ExpandToGrid(4)
+		local ok, mats = pcall(terrain.ReadVoxels, terrain, region, 4)
+		if ok and mats then
+			for x = 1, #mats do
+				for y = 1, #mats[x] do
+					for z = 1, #mats[x][y] do
+						if mats[x][y][z] == Enum.Material.Water then
+							inWater = true
+							break
+						end
+					end
+					if inWater then break end
+				end
+				if inWater then break end
+			end
+		end
+	end
+	if inWater then
+		if not waterPlatform or not waterPlatform.Parent then
+			waterPlatform = Instance.new("Part")
+			waterPlatform.Name = "FlyHub_WaterPlatform"
+			waterPlatform.Size = Vector3.new(12, 1, 12)
+			waterPlatform.Anchored = true
+			waterPlatform.CanCollide = true
+			waterPlatform.Transparency = 1
+			waterPlatform.Parent = workspace
+		end
+		waterPlatform.CFrame = CFrame.new(pos.X, pos.Y - 3.2, pos.Z)
+		if humanoid:GetState() == Enum.HumanoidStateType.Swimming then
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 15, root.AssemblyLinearVelocity.Z)
+		end
+	elseif waterPlatform then
+		waterPlatform.CFrame = CFrame.new(0, -9999, 0)
+	end
+end
+
+local function startWaterWalk()
+	if waterWalkConnection then
+		return
+	end
+	waterWalkEnabled = true
+	waterWalkConnection = RunService.Heartbeat:Connect(safeLoop("waterwalk", onWaterWalkStep))
 end
 
 local function onWalkSpeedToggle(value)
@@ -1593,6 +1672,7 @@ env.__FlyLunaCleanup = function()
 	stopFly()
 	stopNoclip()
 	stopWalkSpeed()
+	stopWaterWalk()
 	stopESP()
 	stopAim()
 	for _, connection in ipairs(connections) do
@@ -1668,9 +1748,9 @@ local function buildLunaUI()
 		KeySystem = false,
 	})
 
-	--// แท็บ บิน
+	--// แท็บ ตัวละคร
 	local Tab = Window:CreateTab({
-		Name = "บิน",
+		Name = "ตัวละคร",
 		Icon = "flight",
 		ImageSource = "Material",
 		ShowTitle = true,
@@ -1729,6 +1809,32 @@ local function buildLunaUI()
 			end
 		end,
 	}, "WalkSpeedValue")
+
+	Tab:CreateSlider({
+		Name = "ความสูงกระโดด",
+		Range = { CONFIG.MinJumpPower, CONFIG.MaxJumpPower },
+		Increment = 5,
+		CurrentValue = CONFIG.DefaultJumpPower,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				jumpPowerValue = math.clamp(v, CONFIG.MinJumpPower, CONFIG.MaxJumpPower)
+			end
+		end,
+	}, "JumpPowerValue")
+
+	Tab:CreateToggle({
+		Name = "ยืนบนน้ำ / แก้จมน้ำ",
+		Description = "เดินบนผิวน้ำได้และไม่จมน้ำ",
+		CurrentValue = false,
+		Callback = function(value)
+			if value == true then
+				startWaterWalk()
+			else
+				stopWaterWalk()
+			end
+		end,
+	}, "WaterWalkToggle")
 
 	Tab:CreateToggle({
 		Name = "แสดงปุ่มลอย บิน",
