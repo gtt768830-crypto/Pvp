@@ -258,6 +258,8 @@ local function refreshFloating()
 	setButtonState(espButton, "ESP", espEnabled)
 	setButtonState(aimButton, "เล็ง", isAnyAimOn())
 	setButtonState(walkButton, "วิ่ง", walkSpeedEnabled)
+	setButtonState(noclipButton, "ทะลุ", noclipEnabled)
+	setButtonState(waterButton, "บนน้ำ", waterWalkEnabled)
 	if speedLabel then
 		speedLabel.Text = "เร็ว " .. tostring(math.floor(speed + 0.5))
 	end
@@ -266,6 +268,9 @@ local function refreshFloating()
 	end
 	if walkLabel then
 		walkLabel.Text = "วิ่ง " .. tostring(math.floor(walkSpeedValue + 0.5))
+	end
+	if jumpLabel then
+		jumpLabel.Text = "โดด " .. tostring(math.floor(jumpPowerValue + 0.5))
 	end
 end
 
@@ -480,6 +485,7 @@ setNoclip = function(state, fromUI)
 	else
 		stopNoclip()
 	end
+	refreshFloating()
 	if not fromUI then
 		syncLuna(NoclipToggle, {
 			Name = "ทะลุกำแพง (Noclip)",
@@ -1624,7 +1630,7 @@ local function createFloatingPanels()
 		setFov(aimFov + CONFIG.AimFovStep, false)
 	end)
 
-	local walkPanel = createPanel("WalkPanel", 96, 0, 172)
+	local walkPanel = createPanel("WalkPanel", 136, 0, 172)
 	walkButton = addMainButton(walkPanel, function()
 		setWalkSpeed(not walkSpeedEnabled, false)
 	end)
@@ -1633,11 +1639,49 @@ local function createFloatingPanels()
 	end, function()
 		changeWalkSpeed(10)
 	end)
+	local jumpMinus = newButton(walkPanel, "-", UDim2.fromOffset(8, 96), UDim2.fromOffset(32, 32))
+	jumpMinus.Activated:Connect(function()
+		jumpPowerValue = math.clamp(jumpPowerValue - 10, CONFIG.MinJumpPower, CONFIG.MaxJumpPower)
+		refreshFloating()
+	end)
+	jumpLabel = Instance.new("TextLabel")
+	jumpLabel.Active = true
+	jumpLabel.Position = UDim2.fromOffset(44, 96)
+	jumpLabel.Size = UDim2.fromOffset(60, 32)
+	jumpLabel.BackgroundTransparency = 1
+	jumpLabel.Font = Enum.Font.GothamBold
+	jumpLabel.TextSize = 14
+	jumpLabel.TextColor3 = Color3.new(1, 1, 1)
+	jumpLabel.Text = ""
+	jumpLabel.Parent = walkPanel
+	makeDraggable(jumpLabel, walkPanel)
+	local jumpPlus = newButton(walkPanel, "+", UDim2.fromOffset(108, 96), UDim2.fromOffset(32, 32))
+	jumpPlus.Activated:Connect(function()
+		jumpPowerValue = math.clamp(jumpPowerValue + 10, CONFIG.MinJumpPower, CONFIG.MaxJumpPower)
+		refreshFloating()
+	end)
+
+	local noclipPanel = createPanel("NoclipPanel", 56, 148, 172)
+	noclipButton = addMainButton(noclipPanel, function()
+		setNoclip(not noclipEnabled, false)
+	end)
+
+	local waterPanel = createPanel("WaterPanel", 56, 216, 172)
+	waterButton = addMainButton(waterPanel, function()
+		if waterWalkEnabled then
+			stopWaterWalk()
+		else
+			startWaterWalk()
+		end
+		refreshFloating()
+	end)
 
 	floatPanels.fly = flyPanel
 	floatPanels.esp = espPanel
 	floatPanels.aim = aimPanel
 	floatPanels.walk = walkPanel
+	floatPanels.noclip = noclipPanel
+	floatPanels.water = waterPanel
 
 	refreshFloating()
 end
@@ -1857,6 +1901,28 @@ local function buildLunaUI()
 			end
 		end,
 	}, "WalkButtonVisible")
+
+	Tab:CreateToggle({
+		Name = "แสดงปุ่มลอย ทะลุกำแพง",
+		Description = "ซ่อนหรือแสดงปุ่มลอยสำหรับทะลุกำแพง",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.noclip then
+				floatPanels.noclip.Visible = (value == true)
+			end
+		end,
+	}, "NoclipButtonVisible")
+
+	Tab:CreateToggle({
+		Name = "แสดงปุ่มลอย ยืนบนน้ำ",
+		Description = "ซ่อนหรือแสดงปุ่มลอยสำหรับยืนบนน้ำ",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.water then
+				floatPanels.water.Visible = (value == true)
+			end
+		end,
+	}, "WaterButtonVisible")
 
 	Tab:CreateLabel({
 		Text = "เดิน: WASD / จอยสติ๊ก | ขึ้น: Space / E | ลง: Shift / Q",
