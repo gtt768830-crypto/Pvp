@@ -112,6 +112,7 @@ local floatAimMode = "ทั้งสองอย่าง" -- "ทั้งส�
 local aimSmooth = 3         -- 0 = ล็อกทันที | 1-15 = นุ่มนวล
 local aimShowFov = true
 local aimTeamCheck = false
+local aimWallCheck = false
 local aimTargetPlayers = true
 local aimTargetNpcs = true
 local aimTargetTeam = "ทั้งหมด"
@@ -687,9 +688,29 @@ AimState.pos = Vector3.zero
 AimState.part = nil
 AimState.screen = nil
 AimState.camPos = nil
+AimState.debug = false
+AimState.log = false
 AimState.lastSkill = nil
+AimState.hookCameraRay = false
+AimState.hookRaycast = false
+AimState.toolRemotes = true
+AimState.allCombatRemotes = false
+AimState.face = false
+
+local function refreshWake()
+	AimState.debug = (AimState.log == true)
+end
 
 local HOOK_VERSION = 2
+local debugLast = {}
+
+local function dbg(tag, text)
+	local now = os.clock()
+	if now - (debugLast[tag] or 0) >= 0.4 then
+		debugLast[tag] = now
+		print("[AimDebug] " .. text)
+	end
+end
 
 local function hookMeta(metaName, fn)
 	local wrapped = newcclosure and newcclosure(fn) or fn
@@ -1006,6 +1027,16 @@ connections[#connections + 1] = UserInputService.InputEnded:Connect(function(inp
 	end
 end)
 
+local function isPartVisible(camera, part, targetChar)
+	local origin = camera.CFrame.Position
+	local dir = part.Position - origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { LocalPlayer.Character, targetChar }
+	local result = workspace:Raycast(origin, dir, params)
+	return result == nil
+end
+
 local function onAimStep(dt)
 	local camera = workspace.CurrentCamera
 	if not (isAnyAimOn() and camera) then
@@ -1037,6 +1068,9 @@ local function onAimStep(dt)
 		end
 		local dist = (Vector2.new(point.X, point.Y) - center).Magnitude
 		if dist <= bestDist then
+			if aimWallCheck and not isPartVisible(camera, part, character) then
+				return
+			end
 			bestDist = dist
 			bestPart = part
 			bestName = label
@@ -1237,9 +1271,25 @@ setFov = function(value, fromUI)
 	end
 end
 
+local function setDebug(state)
+	AimState.log = (state == true)
+	refreshWake()
+	if AimState.log then
+		if not installAimHook() then
+			warn("[Hub] ตัวรันไม่รองรับ hook — Debug Log ใช้ไม่ได้")
+			AimState.log = false
+			refreshWake()
+			return
+		end
+		print("[AimDebug] ON — ลองยิงหรือกดใช้สกิล แล้วดูใน /console")
+	end
+end
+
 local function stopAim()
 	aimLockEnabled = false
 	silentAimEnabled = false
+	AimState.log = false
+	refreshWake()
 	AimState.active = false
 	AimState.silentActive = false
 	AimState.part = nil
@@ -1779,6 +1829,88 @@ local function buildLunaUI()
 			end
 		end,
 	}, "AimButtonVisible")
+
+	AimTab:CreateToggle({
+		Name = "เช็กกำแพง (Wall Check)",
+		Description = "ล็อกเฉพาะเป้าหมายที่มองเห็น (ไม่ทะลุกำแพง)",
+		CurrentValue = false,
+		Callback = function(value)
+			aimWallCheck = (value == true)
+		end,
+	}, "AimWallCheck")
+
+	AimTab:CreateToggle({
+		Name = "Hook Camera Ray",
+		Description = "Silent Aim: ดัก ViewportPointToRay / ScreenPointToRay",
+		CurrentValue = false,
+		Callback = function(value)
+			AimState.hookCameraRay = (value == true)
+		end,
+	}, "AimHookCameraRay")
+
+	AimTab:CreateToggle({
+		Name = "Hook Raycast (ปืน/FPS)",
+		Description = "Silent Aim: ดัก workspace:Raycast สำหรับเกมแนวปืน",
+		CurrentValue = false,
+		Callback = function(value)
+			AimState.hookRaycast = (value == true)
+		end,
+	}, "AimHookRaycast")
+
+	AimTab:CreateToggle({
+		Name = "ดัก Remote สกิลอาวุธ",
+		Description = "Silent Aim: แก้ตำแหน่งใน Remote ของอาวุธที่ถืออยู่",
+		CurrentValue = true,
+		Callback = function(value)
+			AimState.toolRemotes = (value == true)
+		end,
+	}, "AimToolRemotes")
+
+	AimTab:CreateToggle({
+		Name = "ดัก Remote ต่อสู้ทั้งหมด",
+		Description = "Silent Aim: แก้ตำแหน่งใน Remote อื่นๆ ที่มีตำแหน่งเป้าหมาย",
+		CurrentValue = false,
+		Callback = function(value)
+			AimState.allCombatRemotes = (value == true)
+		end,
+	}, "AimAllCombatRemotes")
+
+	AimTab:CreateToggle({
+		Name = "หันหน้าหาเป้าตอนใช้สกิล",
+		Description = "หันตัวละครไปทางเป้าหมายอัตโนมัติเมื่อกดสกิล",
+		CurrentValue = false,
+		Callback = function(value)
+			AimState.face = (value == true)
+		end,
+	}, "AimFace")
+
+	AimTab:CreateToggle({
+		Name = "Debug Log",
+		Description = "พิมพ์ข้อมูล Remote / เมาส์ ลงใน /console",
+		CurrentValue = false,
+		Callback = function(value)
+			setDebug(value == true)
+		end,
+	}, "AimDebug")
+
+	pcall(function()
+		AimTab:CreateInput({
+			Name = "เพิ่มชื่อ Remote เอง",
+			Description = "พิมพ์ชื่อ Remote จาก Debug Log เพื่อบังคับให้ Silent Aim แก้ตำแหน่งให้",
+			PlaceholderText = "ชื่อ Remote",
+			CurrentValue = "",
+			Numeric = false,
+			Enter = true,
+			Callback = function(text)
+				text = tostring(text or "")
+				if text ~= "" then
+					CONFIG.AimRemoteNames[text] = true
+					print("[Aim] added aim remote: " .. text)
+					notify("Silent Aim", "เพิ่ม Remote แล้ว: " .. text)
+				end
+			end,
+		}, "AimExtraRemote")
+	end)
 end
 
 if Luna then
