@@ -8,15 +8,18 @@
 ]]
 
 local CONFIG = {
-	-- บิน
-	DefaultSpeed = 60,
-	MinSpeed     = 20,
-	MaxSpeed     = 300,
-	SpeedStep    = 20,
-	Smoothness   = 12,
-	ToggleKey    = Enum.KeyCode.F,
-	UpKeys       = { Enum.KeyCode.Space, Enum.KeyCode.E },
-	DownKeys     = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q },
+	-- บิน & วิ่งไว
+	DefaultSpeed     = 60,
+	MinSpeed         = 20,
+	MaxSpeed         = 300,
+	SpeedStep        = 20,
+	Smoothness       = 12,
+	ToggleKey        = Enum.KeyCode.F,
+	UpKeys           = { Enum.KeyCode.Space, Enum.KeyCode.E },
+	DownKeys         = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q },
+	DefaultWalkSpeed = 50,
+	MinWalkSpeed     = 16,
+	MaxWalkSpeed     = 300,
 
 	-- ESP
 	ESPUseTeamColor = true,
@@ -76,7 +79,7 @@ if env.__FlyLunaCleanup then
 end
 
 --// State
-local Luna, FlyToggle, SpeedSlider, NoclipToggle, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown
+local Luna, FlyToggle, SpeedSlider, NoclipToggle, WalkSpeedToggle, WalkSpeedSlider, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown
 local speed = CONFIG.DefaultSpeed
 local wantFly = false
 local flying = false
@@ -88,6 +91,9 @@ local noclipEnabled = false
 local autoNoclipWithFly = false
 local noclipConnection
 local noclipSaved = {}
+local walkSpeedEnabled = false
+local walkSpeedValue = CONFIG.DefaultWalkSpeed
+local walkSpeedConnection
 local connections = {}
 
 -- ปุ่มลอย
@@ -474,6 +480,47 @@ setNoclip = function(state, fromUI)
 			CurrentValue = state,
 			Callback = onNoclipToggle,
 		}, state)
+	end
+end
+
+--// วิ่งไว (WalkSpeed)
+local function onWalkSpeedStep()
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 and humanoid.WalkSpeed ~= walkSpeedValue then
+		humanoid.WalkSpeed = walkSpeedValue
+	end
+end
+
+local function stopWalkSpeed()
+	walkSpeedEnabled = false
+	if walkSpeedConnection then
+		walkSpeedConnection:Disconnect()
+		walkSpeedConnection = nil
+	end
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = 16
+	end
+end
+
+local function startWalkSpeed()
+	if walkSpeedConnection then
+		return
+	end
+	walkSpeedEnabled = true
+	walkSpeedConnection = RunService.Heartbeat:Connect(safeLoop("walkspeed", onWalkSpeedStep))
+end
+
+local function onWalkSpeedToggle(value)
+	if syncing then
+		return
+	end
+	if value == true then
+		startWalkSpeed()
+	else
+		stopWalkSpeed()
 	end
 end
 
@@ -1493,6 +1540,7 @@ env.__FlyLunaCleanup = function()
 	wantFly = false
 	stopFly()
 	stopNoclip()
+	stopWalkSpeed()
 	stopESP()
 	stopAim()
 	for _, connection in ipairs(connections) do
@@ -1609,6 +1657,26 @@ local function buildLunaUI()
 			end
 		end,
 	}, "AutoNoclipFly")
+
+	WalkSpeedToggle = Tab:CreateToggle({
+		Name = "วิ่งไว (WalkSpeed)",
+		Description = "เปิดหรือปิดการวิ่งเร็ว",
+		CurrentValue = false,
+		Callback = onWalkSpeedToggle,
+	}, "WalkSpeedToggle")
+
+	WalkSpeedSlider = Tab:CreateSlider({
+		Name = "ความเร็ววิ่ง",
+		Range = { CONFIG.MinWalkSpeed, CONFIG.MaxWalkSpeed },
+		Increment = 2,
+		CurrentValue = CONFIG.DefaultWalkSpeed,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				walkSpeedValue = math.clamp(v, CONFIG.MinWalkSpeed, CONFIG.MaxWalkSpeed)
+			end
+		end,
+	}, "WalkSpeedValue")
 
 	Tab:CreateToggle({
 		Name = "แสดงปุ่มลอย บิน",
