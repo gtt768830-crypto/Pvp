@@ -97,7 +97,7 @@ local walkSpeedConnection
 local connections = {}
 
 -- ปุ่มลอย
-local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel
+local floatGui, flyButton, speedLabel, espButton, aimButton, fovLabel, walkButton, walkLabel
 local floatPanels = {}
 
 -- ESP
@@ -254,11 +254,15 @@ local function refreshFloating()
 	setButtonState(flyButton, "บิน", wantFly)
 	setButtonState(espButton, "ESP", espEnabled)
 	setButtonState(aimButton, "เล็ง", isAnyAimOn())
+	setButtonState(walkButton, "วิ่ง", walkSpeedEnabled)
 	if speedLabel then
 		speedLabel.Text = "เร็ว " .. tostring(math.floor(speed + 0.5))
 	end
 	if fovLabel then
 		fovLabel.Text = "FOV " .. tostring(math.floor(aimFov + 0.5))
+	end
+	if walkLabel then
+		walkLabel.Text = "วิ่ง " .. tostring(math.floor(walkSpeedValue + 0.5))
 	end
 end
 
@@ -522,6 +526,43 @@ local function onWalkSpeedToggle(value)
 	else
 		stopWalkSpeed()
 	end
+	refreshFloating()
+end
+
+local function setWalkSpeed(state, fromUI)
+	state = (state == true)
+	if state then
+		startWalkSpeed()
+	else
+		stopWalkSpeed()
+	end
+	refreshFloating()
+	if not fromUI then
+		syncLuna(WalkSpeedToggle, {
+			Name = "วิ่งไว (WalkSpeed)",
+			Description = "เปิดหรือปิดการวิ่งเร็ว",
+			CurrentValue = state,
+			Callback = onWalkSpeedToggle,
+		}, state)
+	end
+end
+
+local function changeWalkSpeed(delta)
+	walkSpeedValue = math.clamp(walkSpeedValue + delta, CONFIG.MinWalkSpeed, CONFIG.MaxWalkSpeed)
+	refreshFloating()
+	syncLuna(WalkSpeedSlider, {
+		Name = "ความเร็ววิ่ง",
+		Range = { CONFIG.MinWalkSpeed, CONFIG.MaxWalkSpeed },
+		Increment = 2,
+		CurrentValue = walkSpeedValue,
+		Callback = function(value)
+			local v = tonumber(value)
+			if v then
+				walkSpeedValue = math.clamp(v, CONFIG.MinWalkSpeed, CONFIG.MaxWalkSpeed)
+				refreshFloating()
+			end
+		end,
+	}, walkSpeedValue)
 end
 
 setFly = function(state, fromUI)
@@ -1504,9 +1545,20 @@ local function createFloatingPanels()
 		setFov(aimFov + CONFIG.AimFovStep, false)
 	end)
 
+	local walkPanel = createPanel("WalkPanel", 96, 0, 172)
+	walkButton = addMainButton(walkPanel, function()
+		setWalkSpeed(not walkSpeedEnabled, false)
+	end)
+	walkLabel = addStepper(walkPanel, function()
+		changeWalkSpeed(-10)
+	end, function()
+		changeWalkSpeed(10)
+	end)
+
 	floatPanels.fly = flyPanel
 	floatPanels.esp = espPanel
 	floatPanels.aim = aimPanel
+	floatPanels.walk = walkPanel
 
 	refreshFloating()
 end
@@ -1688,6 +1740,17 @@ local function buildLunaUI()
 			end
 		end,
 	}, "FlyButtonVisible")
+
+	Tab:CreateToggle({
+		Name = "แสดงปุ่มลอย วิ่งไว",
+		Description = "ซ่อนหรือแสดงปุ่มลอยสำหรับวิ่งไว",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.walk then
+				floatPanels.walk.Visible = (value == true)
+			end
+		end,
+	}, "WalkButtonVisible")
 
 	Tab:CreateLabel({
 		Text = "เดิน: WASD / จอยสติ๊ก | ขึ้น: Space / E | ลง: Shift / Q",
