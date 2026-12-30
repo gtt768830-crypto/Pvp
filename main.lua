@@ -82,7 +82,7 @@ if env.__FlyLunaCleanup then
 end
 
 --// State
-local Luna, FlyToggle, SpeedSlider, NoclipToggle, WalkSpeedToggle, WalkSpeedSlider, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown
+local Luna, FlyToggle, SpeedSlider, NoclipToggle, WalkSpeedToggle, WalkSpeedSlider, ESPToggle, AimLockToggle, SilentAimToggle, FovSlider, TeamDropdown, FastDragonToggle
 local speed = CONFIG.DefaultSpeed
 local wantFly = false
 local flying = false
@@ -1047,6 +1047,10 @@ local function setupAimImpl()
 			local args = table.pack(...)
 			local name = tostring(self.Name)
 
+			if state.captureDragon and not state.replaying and method == "FireServer" and name == "RE/ShootGunEvent" then
+				state.dragonTemplate = { remote = self, args = args }
+			end
+
 			local named = CONFIG.AimRemoteNames[name] == true
 			local toolRemote = (not named) and isToolRemote(self)
 			local skillLike = named or toolRemote
@@ -2003,6 +2007,17 @@ local function buildLunaUI()
 		CurrentValue = false,
 		Callback = onSilentAimToggle,
 	}, "SilentAim")
+
+	FastDragonToggle = AimTab:CreateToggle({
+		Name = "Fast Attack Dragon Storm",
+		Description = "ยิง Dragon Storm รัวๆ อัตโนมัติ (ถือปืนแล้วยิง 1 นัดเพื่อจำ)",
+		CurrentValue = false,
+		Callback = function(v)
+			if not syncing and env.__SetFastDragon then
+				env.__SetFastDragon(v == true, true)
+			end
+		end,
+	}, "FastDragonStorm")
 
 	AimTab:CreateToggle({
 		Name = "ล็อกเมื่อกดยิง (คลิก/แตะจอ)",
