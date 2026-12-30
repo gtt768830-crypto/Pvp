@@ -496,17 +496,17 @@ setNoclip = function(state, fromUI)
 	end
 end
 
---// วิ่งไว (WalkSpeed)
-local function onWalkSpeedStep()
+--// วิ่งไว (WalkSpeed + CFrame Boost)
+local function onWalkSpeedStep(dt)
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if humanoid and humanoid.Health > 0 then
-		if humanoid.WalkSpeed ~= walkSpeedValue then
-			humanoid.WalkSpeed = walkSpeedValue
-		end
+		humanoid.WalkSpeed = walkSpeedValue
 		humanoid.UseJumpPower = true
-		if humanoid.JumpPower ~= jumpPowerValue then
-			humanoid.JumpPower = jumpPowerValue
+		humanoid.JumpPower = jumpPowerValue
+		if root and not flying and humanoid.MoveDirection.Magnitude > 0.05 and walkSpeedValue > 16 then
+			root.CFrame = root.CFrame + humanoid.MoveDirection * ((walkSpeedValue - 16) * (dt or 0.016))
 		end
 	end
 end
@@ -530,7 +530,7 @@ local function startWalkSpeed()
 		return
 	end
 	walkSpeedEnabled = true
-	walkSpeedConnection = RunService.Heartbeat:Connect(safeLoop("walkspeed", onWalkSpeedStep))
+	walkSpeedConnection = RunService.RenderStepped:Connect(safeLoop("walkspeed", onWalkSpeedStep))
 end
 
 --// ยืนบนน้ำ / แก้จมน้ำ
@@ -544,6 +544,11 @@ local function stopWaterWalk()
 		waterPlatform:Destroy()
 		waterPlatform = nil
 	end
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+	end
 end
 
 local function onWaterWalkStep()
@@ -553,9 +558,10 @@ local function onWaterWalkStep()
 	if not (root and humanoid and humanoid.Health > 0) then
 		return
 	end
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
 	local pos = root.Position
 	local terrain = workspace.Terrain
-	local inWater = humanoid:GetState() == Enum.HumanoidStateType.Swimming
+	local inWater = (pos.Y <= 3.5) or (humanoid:GetState() == Enum.HumanoidStateType.Swimming)
 	if not inWater and terrain then
 		local region = Region3.new(pos - Vector3.new(2, 6, 2), pos + Vector3.new(2, 2, 2)):ExpandToGrid(4)
 		local ok, mats = pcall(terrain.ReadVoxels, terrain, region, 4)
@@ -578,17 +584,19 @@ local function onWaterWalkStep()
 		if not waterPlatform or not waterPlatform.Parent then
 			waterPlatform = Instance.new("Part")
 			waterPlatform.Name = "FlyHub_WaterPlatform"
-			waterPlatform.Size = Vector3.new(12, 1, 12)
+			waterPlatform.Size = Vector3.new(16, 1, 16)
 			waterPlatform.Anchored = true
 			waterPlatform.CanCollide = true
 			waterPlatform.Transparency = 1
 			waterPlatform.Parent = workspace
 		end
-		waterPlatform.CFrame = CFrame.new(pos.X, pos.Y - 3.2, pos.Z)
-		if humanoid:GetState() == Enum.HumanoidStateType.Swimming then
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 15, root.AssemblyLinearVelocity.Z)
+		local platY = math.max(-0.5, pos.Y - 3.0)
+		if pos.Y < 2.2 then
+			platY = -0.5
+			root.CFrame = CFrame.new(pos.X, 2.5, pos.Z) * root.CFrame.Rotation
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
 		end
+		waterPlatform.CFrame = CFrame.new(pos.X, platY, pos.Z)
 	elseif waterPlatform then
 		waterPlatform.CFrame = CFrame.new(0, -9999, 0)
 	end
@@ -599,7 +607,7 @@ local function startWaterWalk()
 		return
 	end
 	waterWalkEnabled = true
-	waterWalkConnection = RunService.Heartbeat:Connect(safeLoop("waterwalk", onWaterWalkStep))
+	waterWalkConnection = RunService.Stepped:Connect(safeLoop("waterwalk", onWaterWalkStep))
 end
 
 local function onWalkSpeedToggle(value)
