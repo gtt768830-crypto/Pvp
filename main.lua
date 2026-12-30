@@ -2008,17 +2008,6 @@ local function buildLunaUI()
 		Callback = onSilentAimToggle,
 	}, "SilentAim")
 
-	FastDragonToggle = AimTab:CreateToggle({
-		Name = "Fast Attack Dragon Storm",
-		Description = "ยิง Dragon Storm รัวๆ อัตโนมัติ (ถือปืนแล้วยิง 1 นัดเพื่อจำ)",
-		CurrentValue = false,
-		Callback = function(v)
-			if not syncing and env.__SetFastDragon then
-				env.__SetFastDragon(v == true, true)
-			end
-		end,
-	}, "FastDragonStorm")
-
 	AimTab:CreateToggle({
 		Name = "ล็อกเมื่อกดยิง (คลิก/แตะจอ)",
 		Description = "เปิด = ล็อกเฉพาะตอนกดคลิกหรือแตะจอยิง | ปิด = ล็อกตลอดเวลา",
@@ -2229,6 +2218,36 @@ local function buildLunaUI()
 			end,
 		}, "AimExtraRemote")
 	end)
+
+	--// แท็บ Fast Attack
+	local FastTab = Window:CreateTab({
+		Name = "Fast Attack",
+		Icon = "bolt",
+		ImageSource = "Material",
+		ShowTitle = true,
+	})
+
+	FastDragonToggle = FastTab:CreateToggle({
+		Name = "Fast Attack Dragon Storm",
+		Description = "ยิง Dragon Storm รัวๆ อัตโนมัติ (ถือปืนแล้วยิง 1 นัดเพื่อจำ)",
+		CurrentValue = false,
+		Callback = function(v)
+			if not syncing and env.__SetFastDragon then
+				env.__SetFastDragon(v == true, true)
+			end
+		end,
+	}, "FastDragonStorm")
+
+	FastTab:CreateToggle({
+		Name = "แสดงปุ่มลอย มังกร",
+		Description = "ซ่อนหรือแสดงปุ่มลอย มังกร",
+		CurrentValue = true,
+		Callback = function(value)
+			if floatPanels.dragon then
+				floatPanels.dragon.Visible = (value == true)
+			end
+		end,
+	}, "DragonButtonVisible")
 end
 
 if Luna then
